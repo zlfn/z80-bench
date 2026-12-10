@@ -16,12 +16,15 @@ const BENCH_GROUPS = {
 };
 const CLOCK_HZ = { z80: 4000000, sm83: 4194304 };
 const CPU_NAME = { z80: "Z80", sm83: "SM83" };
+// The optimization levels, from the smallest code to the fastest.
+const PRESETS = ["minsize", "size", "speed", "aggressive"];
+const PRESET_NAME = { minsize: "Minsize", size: "Optsize", speed: "Optspeed", aggressive: "Aggressive" };
 const SERIES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6", "--s7", "--s8"];
 // History colors these compilers always get: blue, orange and green. The
 // others take the colors left, in display order.
 const SERIES_FIXED = { "llvm-z80": "--s1", sdcc: "--s2", "80cc": "--s3" };
 
-const state = { target: "z80", preset: "speed", metric: "cycles", tier: "core" };
+const state = { target: "z80", preset: "speed", rank: "cycles", tier: "core", hview: "time", hbench: "" };
 let index = null;
 let run = null;
 let sources = {};
@@ -45,12 +48,6 @@ function el(tag, attrs, ...children) {
   return e;
 }
 
-function svgEl(tag, attrs) {
-  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
-  return e;
-}
-
 function store(key, value) {
   try { localStorage.setItem(key, value); } catch (_) { /* private mode */ }
 }
@@ -67,12 +64,8 @@ function compact(n) {
   return String(n);
 }
 
-function formatValue(n) {
-  return state.metric === "cycles" ? compact(n) : n.toLocaleString("en-US");
-}
-
-function formatFull(n) {
-  return n.toLocaleString("en-US") + (state.metric === "cycles" ? " cycles" : " bytes");
+function full(n, metric) {
+  return n.toLocaleString("en-US") + (metric === "cycles" ? " cycles" : " bytes");
 }
 
 function seconds(cycles) {
@@ -247,7 +240,7 @@ function result(compiler, bench) {
     && r.target === state.target && r.preset === state.preset);
 }
 
-function valueOf(r, metric = state.metric) {
+function valueOf(r, metric) {
   return r && r.status === "ok" ? r[metric === "cycles" ? "cycles" : "size"] : null;
 }
 
@@ -339,40 +332,82 @@ function barRows(box, rows) {
   }
 }
 
+// Both measures side by side, as the geometric mean against the baseline.
+// The compilers are ranked by the one whose heading was picked.
 function renderOverall() {
   $("base-note").textContent = `${label(baseline())} is 1.00×`;
   renderMarksNote();
   const latest = index.runs.find((r) => r.id === index.latest);
-  const scores = latest.summary[state.target][state.preset][state.metric];
+  const sum = latest.summary[state.target][state.preset];
+  const key = state.rank === "size" ? "size" : "cycles";
   const hidden = hiddenSet();
   // Hidden compilers go last, so the ranking above them stays unbroken.
-  const rank = (r) => (hidden.has(r.c) ? 1e9 : 0) + (r.score ?? 1e6);
-  const rows = available().map((c) => ({ c, ...scores[c] })).sort((a, b) => rank(a) - rank(b));
-  barRows($("overall"), rows.map((r) => {
-    const off = hidden.has(r.c);
-    const fail = failMark(r.c);
-    const name = nameWithMarks(r.c, fail);
+  const rank = (c) => (hidden.has(c) ? 1e9 : 0) + (sum[key][c]?.score ?? 1e6);
+  const cs = available().sort((a, b) => rank(a) - rank(b));
+  const box = $("overall");
+  box.replaceChildren();
+
+  const head = el("div", { class: "ov-tracks ov-head" });
+  for (const [m, name] of HISTORY_METRICS) {
+    const b = el("button", { type: "button", class: "ov-sort", "aria-pressed": String(m === key),
+      title: `Rank by ${name.toLowerCase()}` }, name);
+    b.addEventListener("click", () => {
+      state.rank = m;
+      store("view", JSON.stringify(state));
+      renderOverall();
+    });
+    head.append(b);
+  }
+  box.append(el("div"), head, el("div", { class: "ov-pass ov-blank" }));
+
+  // Each measure's bars to its own scale; like the table, the best is blue and the worst yellow.
+  const ext = {};
+  for (const [m] of HISTORY_METRICS) {
+    const vals = cs.filter((c) => !hidden.has(c)).map((c) => sum[m][c]?.score).filter(Boolean);
+    ext[m] = { min: Math.min(...vals), max: Math.max(...vals) };
+  }
+  for (const c of cs) {
+    const off = hidden.has(c);
+    const fail = failMark(c);
+    const name = nameWithMarks(c, fail);
     // A compiler that did not pass everything has its name in red too.
     if (fail) name.classList.add("failing");
     const toggle = el("button", { type: "button", class: "ov-toggle", "aria-pressed": String(!off),
       title: off ? "Show this compiler" : "Hide this compiler" }, eyeIcon(off), name);
     toggle.addEventListener("click", () => {
-      if (off) hidden.delete(r.c);
-      else hidden.add(r.c);
+      if (off) hidden.delete(c);
+      else hidden.add(c);
       setHidden(hidden);
       hideTip();
       renderView();
     });
-    return {
-      name: toggle,
-      hidden: off,
-      value: r.score || null,
-      text: r.score ? ratio(r.score) : "",
-      missing: el("span", { class: "ov-none" }, "nothing passed"),
-      note: el("div", { class: "ov-pass" + (r.passed < r.total ? " short" : "") }, `${r.passed}/${r.total}`),
-    };
-  }));
-  $("show-all").hidden = !rows.some((r) => hidden.has(r.c));
+    const tracks = el("div", { class: "ov-tracks" });
+    for (const [m] of HISTORY_METRICS) {
+      const score = sum[m][c]?.score;
+      const track = el("div", { class: "ov-track" });
+      if (!sum[m][c]) {
+        // Not run at this level yet.
+        track.append(el("span", { class: "ov-none" }, "not run"));
+      } else if (off) {
+        // A hidden compiler keeps its score but not its bar, which would not be to scale.
+        track.append(el("span", { class: "ov-hidden" }, score ? ratio(score) : ""));
+      } else if (score) {
+        const tone = score === ext[m].min ? " best" : score === ext[m].max ? " slow" : "";
+        // The longest bar leaves room for its label.
+        const at = `calc((100% - var(--ov-label)) * ${score / ext[m].max})`;
+        track.append(el("div", { class: "ov-bar" + tone, style: `width:${at}` }),
+          el("span", { class: "ov-val", style: `left:${at}` }, ratio(score)));
+      } else {
+        track.append(el("span", { class: "ov-none" }, "nothing passed"));
+      }
+      tracks.append(track);
+    }
+    const { passed, total } = sum.cycles[c] || {};
+    box.append(el("div", { class: "ov-name" + (off ? " off" : "") }, toggle), tracks,
+      el("div", { class: "ov-pass" + (passed < total ? " short" : "") + (off ? " off" : "") },
+        sum.cycles[c] ? `${passed}/${total}` : ""));
+  }
+  $("show-all").hidden = !cs.some((c) => hidden.has(c));
 }
 
 // A red "!" when any benchmark failed to build or gave a wrong result on
@@ -417,11 +452,13 @@ function statusChip(r) {
   return s;
 }
 
+// Each benchmark takes two rows, cycles above bytes, each cell one value as
+// in a table of one measure. A failure fills both rows of its column.
 function renderMatrix() {
   const table = $("matrix");
   table.replaceChildren();
   const cs = compilers();
-  const head = el("tr", {}, el("th", { scope: "col" }, "Benchmark"));
+  const head = el("tr", {}, el("th", { scope: "col", colspan: "2" }, "Benchmark"));
   for (const c of cs) head.append(el("th", { scope: "col", class: "c" }, nameWithMarks(c)));
   table.append(el("thead", {}, head));
 
@@ -431,57 +468,60 @@ function renderMatrix() {
     // inside it starts each group.
     if (group && b === bs[0]) {
       body.append(el("tr", { class: "g-sep" },
-        el("th", { scope: "rowgroup", colspan: String(cs.length + 1) }, group)));
+        el("th", { scope: "rowgroup", colspan: String(cs.length + 2) }, el("span", {}, group))));
     }
     const rs = cs.map((c) => result(c, b));
-    const vals = rs.map((r) => valueOf(r)).filter((v) => v != null);
-    const best = Math.min(...vals);
-    const top = Math.max(...vals);
-    const baseVal = valueOf(result(baseline(), b));
+    const rows = HISTORY_METRICS.map(([m, name], k) => el("tr", { class: k ? "b-sub" : "b-top", "data-group": group },
+      k ? null : el("th", { scope: "rowgroup", rowspan: "2" }, el("a", { class: "b-name", href: `#src/${b}` }, b)),
+      el("th", { scope: "row", class: "ml" }, name)));
 
-    const tr = el("tr", { "data-group": group }, el("th", { scope: "row" },
-      el("a", { class: "b-name", href: `#src/${b}` }, b)));
-
-    cs.forEach((c, i) => {
-      const r = rs[i];
-      const v = valueOf(r);
-      if (v == null) {
-        const td = el("td", { class: "cell fail" }, statusChip(r));
-        if (r?.reason) {
-          td.tabIndex = 0;
-          const show = () => showTip(td, (t) => {
-            t.append(el("div", { class: "t-head" }, `${label(c)} · ${b}`), el("div", { class: `t-why ${r.status}` }, r.reason));
-            if (r.detail.toLowerCase() !== r.reason.toLowerCase()) t.append(el("div", {}, r.detail));
-          });
-          td.addEventListener("pointerenter", show);
-          td.addEventListener("focus", show);
-          td.addEventListener("pointerleave", hideTip);
-          td.addEventListener("blur", hideTip);
+    HISTORY_METRICS.forEach(([m], k) => {
+      const vals = rs.map((r) => valueOf(r, m)).filter((v) => v != null);
+      const best = Math.min(...vals);
+      const top = Math.max(...vals);
+      const base = valueOf(result(baseline(), b), m);
+      cs.forEach((c, i) => {
+        const r = rs[i];
+        const v = valueOf(r, m);
+        if (v == null) {
+          if (k) return;
+          const td = el("td", { class: "cell fail", rowspan: "2" }, statusChip(r));
+          if (r?.reason) {
+            td.tabIndex = 0;
+            const show = () => showTip(td, (t) => {
+              t.append(el("div", { class: "t-head" }, `${label(c)} · ${b}`), el("div", { class: `t-why ${r.status}` }, r.reason));
+              if (r.detail.toLowerCase() !== r.reason.toLowerCase()) t.append(el("div", {}, r.detail));
+            });
+            td.addEventListener("pointerenter", show);
+            td.addEventListener("focus", show);
+            td.addEventListener("pointerleave", hideTip);
+            td.addEventListener("blur", hideTip);
+          }
+          rows[k].append(td);
+          return;
         }
-        tr.append(td);
-        return;
-      }
-      const isBest = v === best;
-      const isSlow = !isBest && v === top;
-      const td = el("td", { class: "cell" + (isBest ? " best" : isSlow ? " slow" : ""), tabindex: "0" },
-        el("span", { class: "v" }, el("span", { class: "n" }, formatValue(v)),
-          el("span", { class: "r" }, baseVal ? ratio(v / baseVal) : "")),
-        el("span", { class: "bar" }, el("i", { style: `width:${(v / top) * 100}%` })));
-      const rank = vals.filter((x) => x < v).length + 1;
-      const show = () => showTip(td, (t) => {
-        t.append(el("div", { class: "t-head" }, `${label(c)} · ${b}`),
-          el("div", { class: "t-val" }, formatFull(v)));
-        if (state.metric === "cycles") t.append(el("div", {}, seconds(v)));
-        if (baseVal) t.append(el("div", {}, `${ratio(v / baseVal)} ${label(baseline())}`));
-        t.append(el("div", {}, isBest ? `Best of ${vals.length}` : `${rank} of ${vals.length}`));
+        const isBest = v === best;
+        const isSlow = !isBest && v === top;
+        const td = el("td", { class: "cell" + (isBest ? " best" : isSlow ? " slow" : ""), tabindex: "0" },
+          el("span", { class: "v" }, el("span", { class: "n" }, m === "cycles" ? compact(v) : v.toLocaleString("en-US")),
+            el("span", { class: "r" }, base ? ratio(v / base) : "")),
+          el("span", { class: "bar" }, el("i", { style: `width:${(v / top) * 100}%` })));
+        const rank = vals.filter((x) => x < v).length + 1;
+        const show = () => showTip(td, (t) => {
+          t.append(el("div", { class: "t-head" }, `${label(c)} · ${b}`),
+            el("div", { class: "t-val" }, full(v, m)));
+          if (m === "cycles") t.append(el("div", {}, seconds(v)));
+          if (base) t.append(el("div", {}, `${ratio(v / base)} ${label(baseline())}`));
+          t.append(el("div", {}, isBest ? `Best of ${vals.length}` : `${rank} of ${vals.length}`));
+        });
+        td.addEventListener("pointerenter", show);
+        td.addEventListener("focus", show);
+        td.addEventListener("pointerleave", hideTip);
+        td.addEventListener("blur", hideTip);
+        rows[k].append(td);
       });
-      td.addEventListener("pointerenter", show);
-      td.addEventListener("focus", show);
-      td.addEventListener("pointerleave", hideTip);
-      td.addEventListener("blur", hideTip);
-      tr.append(td);
     });
-    body.append(tr);
+    body.append(...rows);
   }
   table.append(body);
   placeGroups();
@@ -508,8 +548,39 @@ function placeGroups() {
 
 // History
 
-// The marks put on a run's point, centered on it.
-const FLAG_PATH = { bad: "M-3.5,-3.5L3.5,3.5M3.5,-3.5L-3.5,3.5", good: "M-4,0.5L-1.3,3.2L4,-2.8" };
+// The marks put on a run's point: a cross where the compiler newly failed a
+// benchmark, a check mark where it passed one that failed the run before.
+const FLAG = {
+  bad: { path: "path://M0,0L7,7M7,0L0,7", size: 7, color: "critical" },
+  good: { path: "path://M0,3.4L2.7,6.1L8,0.1", size: [8, 6], color: "good" },
+};
+const HISTORY_METRICS = [["cycles", "Cycles"], ["size", "Bytes"]];
+// The plot's left and right margins: room for the axis labels and for the
+// names at the line ends.
+const H_LEFT = 56;
+const H_RIGHT = 100;
+
+// The chart on screen and what it shows. Its zoom, as start and end
+// percentages, lasts through every redraw; a benchmark's file is fetched once.
+const hist = { chart: null, drawn: null, range: [0, 100], files: {}, view: null };
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// The colors and fonts the charts take from the stylesheet, read again on
+// every draw so they follow the theme.
+function palette() {
+  const v = {};
+  for (const n of ["surface", "ink", "ink-2", "muted", "grid", "axis", "wash", "accent", "bar", "slow",
+    "critical", "good", "mono", "sans"]) v[n] = cssVar(`--${n}`);
+  return v;
+}
+
+function alpha(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 // The compilers drawn in the History chart: the viewer's choice, or the ones
 // compilers-info.toml marks with "history".
@@ -521,33 +592,508 @@ function historyShown() {
   return new Set(Object.keys(info).filter((c) => info[c].history));
 }
 
-function renderHistory() {
+function dropHistoryChart() {
+  hist.chart?.dispose();
+  hist.chart = null;
+  hist.drawn = null;
+}
+
+// A benchmark's values over every run, fetched the first time it is asked
+// for; null where there is none, as before the first publish that wrote them.
+async function historyFile(b) {
+  if (!(b in hist.files)) {
+    hist.files[b] = await getData(`history/${b}.json`)
+      .catch(() => null);
+  }
+  return hist.files[b];
+}
+
+// Each compiler's cycles and bytes per run on the selected CPU and preset,
+// and each as a ratio to the baseline's: the geometric means and scores, or
+// one benchmark's own values. A note says what changed at a run: the
+// summary's entries, or the status the benchmark failed with.
+function historySeries(cs) {
+  const runs = index.runs;
+  const file = state.hbench ? hist.files[state.hbench] : null;
+  // The file's runs by id, so a file newer or older than index.json still lines up.
+  const at = new Map((file?.runs || []).map((id, k) => [id, k]));
+  return cs.map((c) => {
+    const s = { c, cycles: [], size: [], notes: [], ratio: { cycles: [], size: [] } };
+    runs.forEach((r) => {
+      if (state.hbench) {
+        const h = file?.[state.target]?.[state.preset]?.[c];
+        const base = file?.[state.target]?.[state.preset]?.[baseline()];
+        const k = at.get(r.id);
+        for (const [m] of HISTORY_METRICS) {
+          const v = h?.[m][k] ?? null;
+          s[m].push(v);
+          s.ratio[m].push(v != null && base?.[m][k] ? v / base[m][k] : null);
+        }
+        s.notes.push(h?.status?.[k] ? { status: h.status[k] } : null);
+      } else {
+        const m = r.summary?.[state.target]?.[state.preset];
+        const cy = m?.cycles?.[c];
+        const sz = m?.size?.[c];
+        s.cycles.push(cy?.value || null);
+        s.size.push(sz?.value || null);
+        s.ratio.cycles.push(cy?.score || null);
+        s.ratio.size.push(sz?.score || null);
+        s.notes.push(cy?.new_failures || cy?.fixed ? { cycles: cy, size: sz } : null);
+      }
+    });
+    return s;
+  }).filter((s) => s.cycles.some((v) => v != null));
+}
+
+// The first and last run the period picked shows, for Size vs speed.
+function historyWindow() {
+  const last = index.runs.length - 1;
+  return hist.range.map((p) => Math.round((p / 100) * last));
+}
+
+// The runs of nulls with a value on both sides, as the indices of those two values.
+function gapsOf(vals) {
+  const gaps = [];
+  let prev = null;
+  vals.forEach((v, i) => {
+    if (v == null) return;
+    if (prev != null && i > prev + 1) gaps.push([prev, i]);
+    prev = i;
+  });
+  return gaps;
+}
+
+// The value a gap's dashed line has at run i.
+function bridged(vals, i) {
+  let a = i;
+  while (a >= 0 && vals[a] == null) a--;
+  let b = i;
+  while (b < vals.length && vals[b] == null) b++;
+  if (a < 0) return vals[b] ?? null;
+  if (b >= vals.length) return vals[a];
+  return vals[a] + ((vals[b] - vals[a]) * (i - a)) / (b - a);
+}
+
+// Where a compiler newly failed and where it passed after failing, on one measure
+// whose values are `at`. Over all benchmarks the summary says so at the run;
+// on one, a failure starts a gap, at the height of its dashed line, and a pass
+// ends one.
+function failMarks(s, at) {
+  const marks = [];
+  s.notes.forEach((n, i) => {
+    if (n?.cycles) {
+      // A run where nothing passed has no value; its mark sits on the dashed line.
+      const y = at[i] ?? bridged(at, i);
+      if (y == null) return;
+      if (Object.keys(n.cycles.new_failures || {}).length) marks.push({ i, y, kind: "bad" });
+      if (n.cycles.fixed?.length) marks.push({ i, y, kind: "good" });
+    }
+    if (!state.hbench || !i) return;
+    if (n?.status && at[i - 1] != null) marks.push({ i, y: bridged(at, i), kind: "bad" });
+    if (at[i] != null && s.notes[i - 1]?.status) marks.push({ i, y: at[i], kind: "good" });
+  });
+  return marks;
+}
+
+// The runs the period shows, widened to whole runs.
+function visibleRuns() {
+  const last = index.runs.length - 1;
+  return [Math.floor((hist.range[0] / 100) * last), Math.ceil((hist.range[1] / 100) * last)];
+}
+
+function niceStep(x) {
+  const p = 10 ** Math.floor(Math.log10(x));
+  const f = x / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+
+// A ratio axis that fits the lines over the runs in view, dashed stretches
+// too, with round ticks.
+function fitAxis(lines) {
+  const [a, b] = visibleRuns();
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const at of lines) {
+    const first = at.findIndex((x) => x != null);
+    const last = at.findLastIndex((x) => x != null);
+    for (let i = Math.max(a, first); i <= Math.min(b, last); i++) {
+      const v = at[i] ?? bridged(at, i);
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+  }
+  if (lo > hi) return { min: null, max: null, interval: null };
+  const range = Math.max(hi - lo, 0.2);
+  const step = niceStep(range / 4);
+  const pad = Math.max(range * 0.05, step * 0.1);
+  return { min: Math.floor((lo - pad) / step) * step, max: Math.ceil((hi + pad) / step) * step, interval: step };
+}
+
+function historyTip(t, idx) {
+  const { series, swatch } = hist.view;
+  t.append(el("div", { class: "t-head" }, index.runs[idx].id + (state.hbench ? ` · ${state.hbench}` : "")));
+  const rows = series.filter((s) => s.cycles[idx] != null || s.notes[idx])
+    .sort((a, b) => (a.ratio.cycles[idx] ?? Infinity) - (b.ratio.cycles[idx] ?? Infinity));
+  const grid = el("div", { class: "t-grid" }, el("span"), el("span"), el("span", { class: "t-col" }, "Cycles"),
+    el("span", { class: "t-col" }, "Bytes"));
+  for (const s of rows) {
+    const st = s.notes[idx]?.status;
+    grid.append(el("i", { style: swatch(s.c) }), el("span", {}, label(s.c)));
+    if (s.cycles[idx] == null) {
+      grid.append(el("b", { class: "t-fail t-span" }, st ? STATUS_TEXT[st] || st : "nothing passed"));
+    } else {
+      for (const [m] of HISTORY_METRICS) {
+        const r = s.ratio[m][idx];
+        grid.append(el("b", { title: m === "cycles" ? full(s.cycles[idx], m) : full(s.size[idx], m) }, r ? ratio(r) : "—"));
+      }
+    }
+  }
+  t.append(grid);
+  for (const s of rows) {
+    const n = s.notes[idx];
+    if (!n?.cycles) continue;
+    const box = el("div", { class: "t-change" }, el("div", { class: "t-name" }, label(s.c)));
+    for (const [b, st] of Object.entries(n.cycles.new_failures || {})) {
+      box.append(el("div", {}, el("span", { class: "bad" }, "✕"), ` ${b} ${STATUS_TEXT[st] || st}`));
+    }
+    for (const b of n.cycles.fixed || []) box.append(el("div", {}, el("span", { class: "good" }, "✓"), ` ${b} now passes`));
+    for (const [m, name] of HISTORY_METRICS) {
+      const prev = s[m][idx - 1];
+      if (prev && n[m]?.step) {
+        box.append(el("div", { class: "t-step" },
+          `${name} ${percent(s[m][idx] / prev)}, same benchmarks ${percent(n[m].step)}`));
+      }
+    }
+    t.append(box);
+  }
+}
+
+function historyPointTip(t, s, i) {
+  t.append(el("div", { class: "t-head" }, index.runs[i].id + (state.hbench ? ` · ${state.hbench}` : "")),
+    el("div", { class: "t-row" }, el("i", { style: hist.view.swatch(s.c) }), label(s.c)),
+    el("div", { class: "t-row" }, "Cycles", el("b", {}, s.cycles[i].toLocaleString("en-US"))),
+    el("div", { class: "t-row" }, "Bytes", el("b", {}, s.size[i].toLocaleString("en-US"))));
+}
+
+function newHistoryChart(dom) {
+  // ECharts takes every wheel over the plot, whether it zooms or not, and the
+  // page would not scroll past it. Only a pinch or Ctrl and the wheel get to it.
+  dom.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey) e.stopPropagation();
+  }, { capture: true });
+  const chart = echarts.init(dom, null, { renderer: "svg" });
+  const zr = chart.getZr();
+  zr.on("mousemove", (e) => {
+    if (hist.view?.kind !== "time") return;
+    const p = [e.offsetX, e.offsetY];
+    if (![0, 1].some((g) => chart.containPixel({ gridIndex: g }, p))) {
+      hideTip();
+      return;
+    }
+    const last = index.runs.length - 1;
+    const idx = Math.max(0, Math.min(last, Math.round(chart.convertFromPixel({ xAxisIndex: 0 }, e.offsetX))));
+    const box = dom.getBoundingClientRect();
+    showTipAt(box.left + e.offsetX, box.top + e.offsetY, (t) => historyTip(t, idx));
+  });
+  zr.on("globalout", hideTip);
+  zr.on("dblclick", () => zoomHistory(null));
+  chart.on("mouseover", { seriesType: "line" }, (p) => {
+    if (hist.view?.kind !== "map" || !Array.isArray(p.value)) return;
+    const s = hist.view.series.find((x) => x.c === p.seriesId);
+    const box = dom.getBoundingClientRect();
+    showTipAt(box.left + p.event.offsetX, box.top + p.event.offsetY, (t) => historyPointTip(t, s, p.value[2]));
+  });
+  chart.on("mouseout", { seriesType: "line" }, () => {
+    if (hist.view?.kind === "map") hideTip();
+  });
+  // The period lasts through a switch of view. In Size vs speed it picks the
+  // runs the paths go through, so they are drawn again once ECharts is done;
+  // over time the axes are fitted to it.
+  let pending = false;
+  chart.on("datazoom", () => {
+    const z = chart.getOption().dataZoom.find((d) => d.id === "time");
+    if (!z || (z.start === hist.range[0] && z.end === hist.range[1])) return;
+    hist.range = [z.start, z.end];
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      if (hist.chart !== chart) return;
+      if (hist.view.kind === "map") drawHistory(false);
+      // Over time the lines stay as they are; only the percent axes fit the runs in view.
+      else chart.setOption({ animation: false, yAxis: HISTORY_METRICS.map(([m]) => fitAxis(hist.view.plotted[m])) });
+    });
+  });
+  return chart;
+}
+
+// Narrows (f < 1) or widens the view about its middle: the time axis, or in
+// Size vs speed the plot. Null shows everything, over every run.
+function zoomHistory(f) {
+  const zs = hist.chart?.getOption().dataZoom || [];
+  const ids = hist.view?.kind === "map" ? ["map-x", "map-y"] : ["time"];
+  for (const id of f ? ids : [...ids, "time"]) {
+    const z = zs.find((d) => d.id === id);
+    if (!z) continue;
+    let [start, end] = [0, 100];
+    if (f) {
+      const mid = (z.start + z.end) / 2;
+      const half = Math.min(50, Math.max(1, ((z.end - z.start) / 2) * f));
+      start = Math.max(0, Math.min(mid - half, 100 - 2 * half));
+      end = start + 2 * half;
+    }
+    hist.chart.dispatchAction({ type: "dataZoom", dataZoomId: id, start, end });
+  }
+}
+
+function setupZoomButtons() {
+  const box = $("history-zoom");
+  for (const [text, name, f] of [["−", "Zoom out", 1.6], ["+", "Zoom in", 0.6], ["Reset", "Show everything", null]]) {
+    const b = el("button", { type: "button", "aria-label": name, title: name }, text);
+    b.addEventListener("click", () => zoomHistory(f));
+    box.append(b);
+  }
+}
+
+function axisText(v) {
+  return { fontFamily: v.sans, fontSize: 11.5, color: v.muted };
+}
+
+// A bar that zooms an axis. Zooming only magnifies: every point stays, and
+// what falls outside the plot is clipped.
+function zoomSlider(v, extra) {
+  return {
+    type: "slider", filterMode: "none", showDataShadow: false,
+    borderColor: v.grid, backgroundColor: "transparent", fillerColor: alpha(v.accent, 0.14),
+    handleStyle: { color: v.surface, borderColor: v.axis },
+    moveHandleStyle: { color: v.axis },
+    emphasis: { handleStyle: { borderColor: v.accent }, moveHandleStyle: { color: v.accent } },
+    textStyle: axisText(v), ...extra,
+  };
+}
+
+// A pinch or Ctrl and the wheel zooms, a drag pans; on a touch screen a drag
+// scrolls the page.
+function insideZoom(extra) {
+  const touch = matchMedia("(pointer: coarse)").matches;
+  return { type: "inside", filterMode: "none", zoomOnMouseWheel: "ctrl", moveOnMouseWheel: false,
+    moveOnMouseMove: !touch, preventDefaultMouseMove: !touch, ...extra };
+}
+
+function lineStyle(s) {
+  return { width: 2, type: hist.view.dashed(s.c) ? [6, 4] : "solid", cap: "round", join: "round" };
+}
+
+function endLabel(v, s) {
+  return { show: true, formatter: () => label(s.c), distance: 8, fontFamily: v.mono, fontSize: 11.5, color: v["ink-2"] };
+}
+
+// Both measures over time, cycles above bytes, each as a ratio to the
+// baseline's, as in Overall.
+function timeOption(v) {
+  const { series, colorVar } = hist.view;
+  const text = axisText(v);
+  const ids = index.runs.map((r) => r.id);
+  const grids = [{ left: H_LEFT, right: H_RIGHT, top: 28, height: 150 }, { left: H_LEFT, right: H_RIGHT, top: 226, height: 150 }];
+  const lines = [];
+  const flags = [];
+  hist.view.plotted = {};
+  HISTORY_METRICS.forEach(([m], g) => {
+    const marks = { bad: [], good: [] };
+    hist.view.plotted[m] = [];
+    for (const s of series) {
+      const at = s.ratio[m].map((x) => (x == null ? null : Math.round(x * 10000) / 10000));
+      const last = at.findLastIndex((x) => x != null);
+      if (last < 0) continue;
+      hist.view.plotted[m].push(at);
+      const color = cssVar(colorVar(s.c));
+      const data = at.slice();
+      data[last] = { value: at[last], symbol: "circle", symbolSize: 8,
+        itemStyle: { borderColor: v.surface, borderWidth: 2 } };
+      lines.push({
+        id: `${s.c}:${m}`, type: "line", xAxisIndex: g, yAxisIndex: g, data,
+        connectNulls: false, symbol: "none", showAllSymbol: true, color,
+        lineStyle: lineStyle(s), emphasis: { disabled: true },
+        endLabel: endLabel(v, s), labelLayout: { moveOverlap: "shiftY" },
+      });
+      // Runs with no value are bridged by a faint dashed line.
+      gapsOf(at).forEach(([a, b], k) => lines.push({
+        id: `${s.c}:${m}:gap${k}`, type: "line", xAxisIndex: g, yAxisIndex: g,
+        data: at.map((x, i) => (i === a || i === b ? x : null)), connectNulls: true,
+        symbol: "none", color, silent: true, z: 1,
+        lineStyle: { width: 1.5, type: [2, 4], cap: "round", opacity: 0.55 }, emphasis: { disabled: true },
+      }));
+      // Two marks on one run sit side by side.
+      const byRun = {};
+      for (const p of failMarks(s, at)) (byRun[p.i] ||= []).push(p);
+      for (const ps of Object.values(byRun)) {
+        ps.forEach((p, k) => marks[p.kind].push({ value: [p.i, p.y],
+          symbolOffset: [(k - (ps.length - 1) / 2) * 10, 0] }));
+      }
+    }
+    // Over every line, on a halo of the background.
+    for (const [kind, f] of Object.entries(FLAG)) {
+      for (const halo of [true, false]) {
+        flags.push({
+          id: `flag:${m}:${kind}${halo ? ":halo" : ""}`, type: "scatter", xAxisIndex: g, yAxisIndex: g,
+          data: marks[kind], silent: true, symbol: f.path, symbolSize: f.size, z: halo ? 3 : 4,
+          itemStyle: { color: "transparent", borderColor: halo ? v.surface : v[f.color],
+            borderWidth: halo ? 5 : 2, borderCap: "round", borderJoin: "round" },
+          emphasis: { disabled: true },
+        });
+      }
+    }
+  });
+  return {
+    grid: grids,
+    xAxis: grids.map((_, g) => ({
+      type: "category", gridIndex: g, data: ids, boundaryGap: ids.length === 1,
+      axisLabel: { ...text, show: g === 1, formatter: (id) => id.slice(5), hideOverlap: true },
+      axisLine: { lineStyle: { color: v.axis } }, axisTick: { show: false },
+      axisPointer: { show: true, type: "line", triggerTooltip: false, label: { show: false },
+        lineStyle: { color: v.axis, width: 1, type: "solid" } },
+    })),
+    yAxis: HISTORY_METRICS.map(([m, name], g) => ({
+      type: "value", gridIndex: g, ...fitAxis(hist.view.plotted[m]),
+      name, nameLocation: "end", nameGap: 12, nameTextStyle: { ...text, align: "right", color: v["ink-2"] },
+      axisLabel: { ...text, formatter: (x) => ratio(x) },
+      splitLine: { lineStyle: { color: v.grid } },
+    })),
+    axisPointer: { link: [{ xAxisIndex: "all" }], animation: false },
+    dataZoom: [
+      zoomSlider(v, { id: "time", xAxisIndex: [0, 1], start: hist.range[0], end: hist.range[1],
+        left: H_LEFT, right: H_RIGHT, bottom: 8, height: 22, labelFormatter: (_, id) => (id ? id.slice(5) : "") }),
+      insideZoom({ id: "time-inside", xAxisIndex: [0, 1], start: hist.range[0], end: hist.range[1] }),
+    ],
+    series: [...lines, ...flags, ...HISTORY_METRICS.map((_, g) => ({
+      // The baseline, at 1× in both plots.
+      id: `base:${g}`, type: "line", xAxisIndex: g, yAxisIndex: g, data: [], silent: true,
+      markLine: { silent: true, symbol: "none", animation: false, data: [{ yAxis: 1 }],
+        lineStyle: { color: v.axis, width: 1, type: [4, 4] }, label: { show: false } },
+    }))],
+  };
+}
+
+// Each compiler's path through bytes and cycles over the runs of the period
+// picked: a point wherever either changed. The path fades from its first
+// point, hollow, to its last, ringed and named.
+function mapOption(v) {
+  const { series, colorVar } = hist.view;
+  const text = axisText(v);
+  const ids = index.runs.map((r) => r.id);
+  const [i0, i1] = historyWindow();
+  const out = [];
+  for (const s of series) {
+    const pts = [];
+    for (let i = i0; i <= i1; i++) {
+      const x = s.size[i];
+      const y = s.cycles[i];
+      const prev = pts.at(-1)?.value;
+      if (x == null || y == null || (prev && prev[0] === x && prev[1] === y)) continue;
+      pts.push({ value: [x, y, i] });
+    }
+    if (!pts.length) continue;
+    const color = cssVar(colorVar(s.c));
+    const fade = (k) => (pts.length > 1 ? 0.2 + (0.8 * k) / (pts.length - 1) : 1);
+    pts.forEach((p, k) => Object.assign(p, { symbolSize: 5, itemStyle: { opacity: fade(k) } }));
+    if (pts.length > 1) {
+      Object.assign(pts[0], { symbolSize: 8, itemStyle: { color: v.surface, borderColor: color, borderWidth: 1.5, opacity: 1 } });
+      out.push({
+        id: `${s.c}:path`, type: "lines", coordinateSystem: "cartesian2d", silent: true, z: 1,
+        data: pts.slice(1).map((p, k) => ({ coords: [pts[k].value.slice(0, 2), p.value.slice(0, 2)],
+          lineStyle: { opacity: fade(k + 1) } })),
+        lineStyle: { ...lineStyle(s), color, width: 1.5 },
+      });
+    }
+    // The name goes on the last point itself: a line's end label follows the
+    // x axis, and this path need not.
+    Object.assign(pts.at(-1), { symbolSize: 11, itemStyle: { borderColor: v.surface, borderWidth: 2, opacity: 1 },
+      label: { ...endLabel(v, s), position: "right" } });
+    // The points, for the tooltip; the path is drawn above.
+    out.push({
+      id: s.c, type: "line", data: pts, symbol: "circle", showAllSymbol: true, color, z: 2,
+      lineStyle: { opacity: 0 }, emphasis: { scale: 1.4, focus: "none" }, labelLayout: { moveOverlap: "shiftY" },
+    });
+  }
+  const value = (name, fmt) => ({
+    type: "value", scale: true, boundaryGap: ["6%", "6%"], name, nameTextStyle: { ...text, color: v["ink-2"] },
+    axisLabel: { ...text, formatter: fmt, hideOverlap: true }, splitLine: { lineStyle: { color: v.grid } },
+  });
+  return {
+    // The second grid holds only the time axis the period bar works on.
+    grid: [{ left: H_LEFT, right: H_RIGHT, top: 28, bottom: 74 },
+      { left: H_LEFT, right: H_RIGHT, bottom: 40, height: 1, show: false }],
+    xAxis: [{ ...value("Bytes", (n) => n.toLocaleString("en-US")), nameLocation: "end", nameGap: 12 },
+      { type: "category", gridIndex: 1, data: ids, show: false }],
+    yAxis: [{ ...value("Cycles", compact), nameLocation: "end", nameGap: 12,
+      nameTextStyle: { ...text, color: v["ink-2"], align: "right" } },
+    { type: "value", gridIndex: 1, show: false }],
+    dataZoom: [
+      zoomSlider(v, { id: "time", xAxisIndex: 1, start: hist.range[0], end: hist.range[1],
+        left: H_LEFT, right: H_RIGHT, bottom: 8, height: 22, labelFormatter: (_, id) => (id ? id.slice(5) : "") }),
+      insideZoom({ id: "map-x", xAxisIndex: 0 }),
+      insideZoom({ id: "map-y", yAxisIndex: 0 }),
+    ],
+    series: out,
+  };
+}
+
+function drawHistory(animate) {
+  const v = palette();
+  const option = hist.view.kind === "map" ? mapOption(v) : timeOption(v);
+  const fresh = hist.drawn !== hist.view.kind;
+  hist.chart.setOption({
+    animation: animate, animationDuration: 500, animationDurationUpdate: 400,
+    textStyle: { fontFamily: v.sans }, ...option,
+  }, fresh ? { notMerge: true } : { replaceMerge: ["series"] });
+  hist.drawn = hist.view.kind;
+}
+
+// The benchmarks History can show instead of the geometric mean, in the
+// site's groups, and which is picked.
+function renderHistoryPicker() {
+  const pick = $("history-bench");
+  const known = Object.keys(run.benchmarks).filter((b) => ["core", "extended"].includes(tierOf(b)));
+  if (!known.includes(state.hbench)) state.hbench = "";
+  const groups = [...BENCH_GROUPS.core, ...BENCH_GROUPS.extended];
+  const grouped = groups.flatMap(([, bs]) => bs);
+  pick.replaceChildren(el("option", { value: "" }, "All, geometric mean"));
+  for (const [g, bs] of [...groups, ["Other", known.filter((b) => !grouped.includes(b)).sort()]]) {
+    const opts = bs.filter((b) => known.includes(b)).map((b) => el("option", { value: b }, b));
+    if (opts.length) pick.append(el("optgroup", { label: g }, ...opts));
+  }
+  pick.value = state.hbench;
+}
+
+function showBenchHistory(b) {
+  state.hbench = b;
+  $("history-bench").value = b;
+  store("view", JSON.stringify(state));
+  renderHistory({ animate: true });
+  $("history").scrollIntoView({ behavior: "smooth" });
+}
+
+async function renderHistory({ animate = false } = {}) {
   const box = $("history-chart");
-  box.replaceChildren();
   const runs = index.runs;
   if (!runs.length) {
-    box.append(el("p", { class: "empty" }, "No history yet."));
+    dropHistoryChart();
+    box.replaceChildren(el("p", { class: "empty" }, "No history yet."));
     return;
   }
+  if (state.hbench) await historyFile(state.hbench);
 
   const cs = compilers();
   // A compiler keeps its color on both CPUs and whatever is switched off.
   const rest = runCompilers().filter((c) => !run.compilers[c].baseline && !SERIES_FIXED[c]);
   const free = SERIES.filter((s) => !Object.values(SERIES_FIXED).includes(s));
-  const color = (c) => `var(${SERIES_FIXED[c] || free[rest.indexOf(c) % free.length]})`;
+  const colorVar = (c) => SERIES_FIXED[c] || free[rest.indexOf(c) % free.length];
   // Past the palette, colors come round again on dashed lines.
   const dashed = (c) => rest.indexOf(c) >= free.length;
   const swatch = (c) => dashed(c)
-    ? `background:repeating-linear-gradient(90deg, ${color(c)} 0 4px, transparent 4px 7px)`
-    : `background:${color(c)}`;
+    ? `background:repeating-linear-gradient(90deg, var(${colorVar(c)}) 0 4px, transparent 4px 7px)`
+    : `background:var(${colorVar(c)})`;
   const shown = historyShown();
-  const series = cs.filter((c) => shown.has(c)).map((c) => ({
-    c,
-    pts: runs.map((r, i) => {
-      const s = r.summary?.[state.target]?.[state.preset]?.[state.metric]?.[c];
-      return s && s.value ? { i, y: s.value, s } : null;
-    }).filter(Boolean),
-  })).filter((s) => s.pts.length);
 
   const legend = el("div", { class: "legend" });
   for (const c of cs) {
@@ -561,124 +1107,25 @@ function renderHistory() {
     });
     legend.append(b);
   }
-  box.append(legend);
-  if (!series.length) {
-    box.append(el("p", { class: "empty" }, "Nothing selected."));
-    return;
+  // What the dashed line at 1× is, over time.
+  if (state.hview !== "map") {
+    legend.append(el("span", { class: "legend-base" }, el("i"), `${label(baseline())} = 1×`));
   }
+  const empty = (text) => {
+    dropHistoryChart();
+    box.replaceChildren(legend, el("p", { class: "empty" }, text));
+  };
+  if (state.hbench && !hist.files[state.hbench]) return empty("No history for this benchmark yet.");
+  const series = historySeries(cs.filter((c) => shown.has(c)));
+  if (!series.length) return empty(shown.size ? "Nothing passed." : "Nothing selected.");
 
-  const W = Math.max(box.clientWidth - 32, 320);
-  const H = 300;
-  const pad = { l: 44, r: 84, t: 10, b: 28 };
-  const ys = series.flatMap((s) => s.pts.map((p) => p.y));
-  const lo = Math.min(...ys) * 0.96;
-  const hi = Math.max(...ys) * 1.04;
-  // A single run sits in the middle.
-  const x = (i) => pad.l + (runs.length === 1 ? 0.5 : i / (runs.length - 1)) * (W - pad.l - pad.r);
-  const y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b);
-
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
-    "aria-label": "Geometric mean per compiler over time" });
-  const grid = svgEl("g", { class: "grid" });
-  const axis = svgEl("g", { class: "axis" });
-  const step = (hi - lo) / 4;
-  for (let k = 0; k <= 4; k++) {
-    const v = lo + step * k;
-    grid.append(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }));
-    const t = svgEl("text", { x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" });
-    t.textContent = formatValue(v);
-    axis.append(t);
-  }
-  const every = Math.ceil(runs.length / 8);
-  runs.forEach((r, i) => {
-    if (i % every && i !== runs.length - 1) return;
-    const t = svgEl("text", { x: x(i), y: H - 8, "text-anchor": "middle" });
-    t.textContent = r.id.slice(5);
-    axis.append(t);
-  });
-  svg.append(grid, axis);
-
-  const cross = svgEl("line", { class: "cross", y1: pad.t, y2: H - pad.b, visibility: "hidden" });
-  svg.append(cross);
-
-  const ends = svgEl("g", { class: "end" });
-  const placed = [];
-  for (const s of series) {
-    const d = s.pts.map((p, k) => `${k ? "L" : "M"}${x(p.i)},${y(p.y)}`).join("");
-    svg.append(svgEl("path", { d, fill: "none", stroke: color(s.c), "stroke-width": 2,
-      "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": dashed(s.c) ? "6 4" : "none" }));
-    const last = s.pts[s.pts.length - 1];
-    svg.append(svgEl("circle", { cx: x(last.i), cy: y(last.y), r: 4, fill: color(s.c),
-      stroke: "var(--surface)", "stroke-width": 2 }));
-    // Label line ends only where they will not collide; the legend covers the rest.
-    const ly = y(last.y);
-    if (placed.every((p) => Math.abs(p - ly) >= 14)) {
-      placed.push(ly);
-      const t = svgEl("text", { x: x(last.i) + 10, y: ly + 4 });
-      t.textContent = label(s.c);
-      ends.append(t);
-    }
-  }
-  svg.append(ends);
-
-  // A cross on a run where the compiler newly failed a benchmark, a check
-  // mark where it passed one again, drawn over every line.
-  for (const s of series) {
-    for (const p of s.pts) {
-      const flags = [];
-      if (Object.keys(p.s.new_failures || {}).length) flags.push("bad");
-      if (p.s.fixed?.length) flags.push("good");
-      flags.forEach((kind, k) => {
-        const g = svgEl("g", { class: `h-flag ${kind}`,
-          transform: `translate(${x(p.i) + (k - (flags.length - 1) / 2) * 10},${y(p.y)})` });
-        g.append(svgEl("path", { d: FLAG_PATH[kind], class: "halo" }), svgEl("path", { d: FLAG_PATH[kind] }));
-        svg.append(g);
-      });
-    }
-  }
-
-  const hit = svgEl("rect", { x: pad.l, y: pad.t, width: W - pad.l - pad.r, height: H - pad.t - pad.b,
-    fill: "transparent" });
-  hit.addEventListener("pointermove", (ev) => {
-    const rect = svg.getBoundingClientRect();
-    const px = ((ev.clientX - rect.left) / rect.width) * W;
-    const i = Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (runs.length - 1));
-    const idx = Math.max(0, Math.min(runs.length - 1, i));
-    cross.setAttribute("x1", x(idx));
-    cross.setAttribute("x2", x(idx));
-    cross.setAttribute("visibility", "visible");
-    showTipAt(ev.clientX, ev.clientY, (t) => {
-      t.append(el("div", { class: "t-head" }, runs[idx].id));
-      const rows = series.map((s) => ({ s, p: s.pts.find((p) => p.i === idx) }))
-        .filter((r) => r.p).sort((a, b) => a.p.y - b.p.y);
-      for (const { s, p } of rows) {
-        t.append(el("div", { class: "t-row" }, el("i", { style: swatch(s.c) }), label(s.c),
-          el("b", {}, formatValue(p.y))));
-      }
-      for (const { s, p } of rows) {
-        const failed = Object.entries(p.s.new_failures || {});
-        const fixed = p.s.fixed || [];
-        if (!failed.length && !fixed.length) continue;
-        const box = el("div", { class: "t-change" }, el("div", { class: "t-name" }, label(s.c)));
-        for (const [b, st] of failed) {
-          box.append(el("div", {}, el("span", { class: "bad" }, "✕"), ` ${b} ${STATUS_TEXT[st] || st}`));
-        }
-        for (const b of fixed) box.append(el("div", {}, el("span", { class: "good" }, "✓"), ` ${b} passes again`));
-        const prev = s.pts.find((q) => q.i === idx - 1);
-        if (prev && p.s.step) {
-          box.append(el("div", { class: "t-step" },
-            `Line ${percent(p.y / prev.y)}, same benchmarks ${percent(p.s.step)}`));
-        }
-        t.append(box);
-      }
-    });
-  });
-  hit.addEventListener("pointerleave", () => {
-    cross.setAttribute("visibility", "hidden");
-    hideTip();
-  });
-  svg.append(hit);
-  box.append(svg);
+  const dom = hist.chart?.getDom() || el("div", { class: "h-chart", role: "img",
+    "aria-label": "Cycles and bytes per compiler over time" });
+  box.replaceChildren(legend, dom);
+  if (hist.chart) hist.chart.resize();
+  else hist.chart = newHistoryChart(dom);
+  hist.view = { kind: state.hview === "map" ? "map" : "time", series, swatch, colorVar, dashed };
+  drawHistory(animate);
 }
 
 // C support
@@ -901,9 +1348,9 @@ function renderCompilers() {
     fact("Last commit", about.last_commit);
     const flags = el("dl", { class: "p-facts" });
     for (const t of ["z80", "sm83"]) {
-      for (const p of ["speed", "size"]) {
+      for (const p of PRESETS) {
         const f = c.flags?.[t]?.[p];
-        if (f) flags.append(el("dt", {}, `${CPU_NAME[t]} ${p}`), el("dd", {}, el("code", {}, f.join(" ") || "(none)")));
+        if (f) flags.append(el("dt", {}, `${CPU_NAME[t]} ${PRESET_NAME[p]}`), el("dd", {}, el("code", {}, f.join(" ") || "(none)")));
       }
     }
     const options = el("details", { class: "p-options" }, el("summary", {}, "Compiler options"), flags);
@@ -935,13 +1382,13 @@ function renderBenchmarks() {
     for (const [metric, title] of [["cycles", "Cycles"], ["size", "Bytes"]]) {
       const rows = [];
       for (const c of cs) {
-        for (const p of ["speed", "size"]) {
+        for (const p of PRESETS) {
           const r = resultFor(c, b, p);
           const v = valueOf(r, metric);
           const bv = valueOf(resultFor(base, b, p), metric);
           rows.push({
-            name: el("span", {}, label(c), " ", el("span", { class: "preset" }, p)),
-            first: p === "speed" && c !== cs[0],
+            name: el("span", {}, label(c), " ", el("span", { class: "preset" }, PRESET_NAME[p].toLowerCase())),
+            first: p === PRESETS[0] && c !== cs[0],
             value: v,
             text: v == null ? "" : fmt[metric](v),
             missing: el("span", { class: "fail-why", title: r?.detail || "" }, statusChip(r),
@@ -954,10 +1401,13 @@ function renderBenchmarks() {
       barRows(bars, rows);
       charts.append(el("div", { class: "bench-chart" }, el("h4", {}, title), bars));
     }
+    const histLink = el("button", { type: "button", class: "bench-hist" }, "History");
+    histLink.addEventListener("click", () => showBenchHistory(b));
     box.append(el("article", { class: "bench", id: `bench-${b}` },
       el("header", { class: "bench-head" },
         el("h3", {}, el("a", { href: `#src/${b}` }, b)),
-        about.url ? el("a", { class: "bench-origin", href: about.url }, about.origin) : null),
+        about.url ? el("a", { class: "bench-origin", href: about.url }, about.origin) : null,
+        histLink),
       el("p", { class: "bench-text" }, about.details || about.description),
       charts));
   }
@@ -1065,19 +1515,37 @@ function setupViewer() {
 
 // Controls
 
+// The pressed button of each switch, with the dark pill behind it sliding
+// over to it.
 function syncControls() {
   for (const seg of document.querySelectorAll(".seg")) {
+    let on = null;
     for (const b of seg.querySelectorAll("button")) {
-      b.setAttribute("aria-pressed", String(state[seg.dataset.key] === b.dataset.value));
+      const pressed = state[seg.dataset.key] === b.dataset.value;
+      b.setAttribute("aria-pressed", String(pressed));
+      if (pressed) on = b;
     }
+    let pill = seg.querySelector(".seg-pill");
+    if (!pill) {
+      pill = el("span", { class: "seg-pill", "aria-hidden": "true" });
+      seg.prepend(pill);
+    }
+    pill.hidden = !on;
+    if (on) {
+      pill.style.cssText = `left:${on.offsetLeft}px;top:${on.offsetTop}px;width:${on.offsetWidth}px;height:${on.offsetHeight}px`;
+    }
+    // Placed once without moving, it slides from then on.
+    requestAnimationFrame(() => seg.classList.add("seg-ready"));
   }
 }
 
-function renderView() {
+// A switch of CPU, preset or measure animates the charts; showing or hiding
+// a compiler does not.
+function renderView({ animate = false } = {}) {
   syncControls();
   renderOverall();
   renderMatrix();
-  renderHistory();
+  renderHistory({ animate });
   renderBenchmarks();
   renderCstd();
 }
@@ -1094,9 +1562,31 @@ function setupControls() {
       state[seg.dataset.key] = b.dataset.value;
       store("view", JSON.stringify(state));
       hideTip();
-      renderView();
+      if (seg.dataset.key === "hview") {
+        syncControls();
+        renderHistory({ animate: true });
+      } else {
+        renderView({ animate: true });
+      }
     });
   }
+  // What the four levels stand for, and what a compiler without them does.
+  const hint = $("preset-hint");
+  const showHint = () => showTip(hint, (t) => {
+    t.append(el("div", { class: "t-head" }, "Optimization levels"),
+      el("div", {}, "Minsize, Optsize, Optspeed and Aggressive build with -Oz, -Os, -O2 and -O3 where a compiler has them."),
+      el("div", { class: "t-step" }, "A compiler without a level takes the nearest setting it has. Each one's flags are under Compilers."));
+  });
+  hint.addEventListener("pointerenter", showHint);
+  hint.addEventListener("focus", showHint);
+  hint.addEventListener("pointerleave", hideTip);
+  hint.addEventListener("blur", hideTip);
+  $("history-bench").addEventListener("change", (ev) => {
+    state.hbench = ev.target.value;
+    store("view", JSON.stringify(state));
+    hideTip();
+    renderHistory({ animate: true });
+  });
   try {
     Object.assign(state, JSON.parse(load("view") || "{}"));
   } catch (_) { /* keep defaults */ }
@@ -1114,20 +1604,34 @@ function setupTheme() {
     store("theme", next);
     renderHistory();
   });
+  // The chart takes its colors once, so it follows the system's switch too.
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (index) renderHistory();
+  });
+}
+
+// A data file, asked of the server every time: a copy the browser kept could
+// be from before the last run.
+async function getData(path) {
+  const r = await fetch(`data/${path}`, { cache: "no-cache" });
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return r.json();
 }
 
 async function main() {
   setupTheme();
   setupControls();
   setupViewer();
-  index = await (await fetch("data/index.json")).json();
-  run = await (await fetch(`data/runs/${index.latest}.json`)).json();
-  sources = await (await fetch("data/sources.json")).json();
-  info = await (await fetch("data/compilers.json")).json();
-  benchInfo = await (await fetch("data/benchmarks.json")).json();
+  index = await getData("index.json");
+  run = await getData(`runs/${index.latest}.json`);
+  sources = await getData("sources.json");
+  info = await getData("compilers.json");
+  benchInfo = await getData("benchmarks.json");
   // Older data has no list of C features beyond the run's probes.
-  cstdInfo = await fetch("data/cstd.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  cstdInfo = await getData("cstd.json").catch(() => null);
   renderMeta();
+  renderHistoryPicker();
+  setupZoomButtons();
   renderView();
   renderCompilers();
   routeHash();
@@ -1135,6 +1639,7 @@ async function main() {
   new ResizeObserver(fitCstdNames).observe($("cstd-table").parentElement);
   let width = window.innerWidth;
   window.addEventListener("resize", () => {
+    syncControls();
     if (window.innerWidth !== width) {
       width = window.innerWidth;
       renderHistory();

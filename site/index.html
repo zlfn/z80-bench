@@ -51,13 +51,11 @@
     </div>
     <div class="seg" data-key="preset" role="group" aria-label="Optimized for">
       <span class="seg-label">Optimized for</span>
-      <button type="button" data-value="speed">Speed</button>
-      <button type="button" data-value="size">Size</button>
-    </div>
-    <div class="seg" data-key="metric" role="group" aria-label="Measure">
-      <span class="seg-label">Measure</span>
-      <button type="button" data-value="cycles">Cycles</button>
-      <button type="button" data-value="size">Bytes</button>
+      <button type="button" data-value="minsize">Minsize<small>Oz</small></button>
+      <button type="button" data-value="size">Optsize<small>Os</small></button>
+      <button type="button" data-value="speed">Optspeed<small>O2</small></button>
+      <button type="button" data-value="aggressive">Aggressive<small>O3</small></button>
+      <span class="seg-hint" id="preset-hint" tabindex="0" role="note" aria-label="What the levels are">!</span>
     </div>
   </div>
 
@@ -87,7 +85,23 @@
         </div>
       </details>
     </div>
+  </section>
 
+  <section id="history">
+    <div class="section-head">
+      <h2>History</h2>
+      <label class="h-pick"><span class="seg-label">Benchmark</span>
+        <select id="history-bench"></select></label>
+      <div class="h-zoom" id="history-zoom" role="group" aria-label="Zoom"></div>
+      <div class="seg" data-key="hview" role="group" aria-label="History view">
+        <button type="button" data-value="time">Over time</button>
+        <button type="button" data-value="map">Size vs speed</button>
+      </div>
+    </div>
+    <div class="history" id="history-chart"></div>
+  </section>
+
+  <section id="by-benchmark">
     <div class="section-head">
       <h2>By benchmark</h2>
       <div class="seg" data-key="tier" role="group" aria-label="Benchmarks">
@@ -101,13 +115,6 @@
         <table class="matrix" id="matrix"></table>
       </div>
     </div>
-  </section>
-
-  <section id="history">
-    <div class="section-head">
-      <h2>History</h2>
-    </div>
-    <div class="history" id="history-chart"></div>
   </section>
 
   <section id="compilers">
@@ -152,6 +159,7 @@
 </dialog>
 
 <div class="tip" id="tip" role="tooltip" hidden></div>
+<script src="lib/echarts-6.1.0.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

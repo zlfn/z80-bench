@@ -226,8 +226,31 @@ main { max-width: 1240px; margin: 0 auto; padding: 0 16px 64px; }
   color: var(--ink-2);
   cursor: pointer;
 }
+.seg { position: relative; }
+.seg button { position: relative; z-index: 1; }
 .seg button:hover { background: var(--wash); color: var(--ink); }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--page); font-weight: 600; }
+.seg button[aria-pressed="true"], .seg button[aria-pressed="true"]:hover { background: transparent; color: var(--page); font-weight: 600; }
+/* The flag a level stands for, small beside its name. */
+.seg button small { margin-left: 4px; font: 500 10.5px var(--mono); color: var(--muted); }
+.seg button[aria-pressed="true"] small { color: inherit; opacity: 0.7; }
+.seg-hint {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 6px 0 4px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  font: 700 10px/1 var(--sans);
+  color: var(--muted);
+  cursor: help;
+  outline: none;
+}
+.seg-hint:hover, .seg-hint:focus-visible { border-color: var(--ink); color: var(--ink); }
+/* The dark pill behind the pressed button, which slides to the next one picked. */
+.seg-pill { position: absolute; z-index: 0; border-radius: 7px; background: var(--ink); }
+.seg-ready .seg-pill { transition: left 0.22s ease, width 0.22s ease, top 0.22s ease; }
+@media (prefers-reduced-motion: reduce) { .seg-ready .seg-pill { transition: none; } }
 
 /* Sections */
 
@@ -250,8 +273,6 @@ section { padding-top: 40px; }
 .p-side { display: grid; gap: 8px; align-content: start; }
 .p-options summary { cursor: pointer; font-size: 13px; color: var(--muted); }
 .p-options[open] summary { margin-bottom: 6px; }
-#results .section-head + .overall + .section-head { margin-top: 36px; }
-#results #cstd + .section-head { margin-top: 36px; }
 
 /* Overall */
 
@@ -277,6 +298,20 @@ section { padding-top: 40px; }
 .ov-hidden { font-size: 13px; line-height: 22px; }
 .show-all { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer; }
 .show-all:hover { text-decoration: underline; }
+/* --ov-label is the room left beside the longest bar for its value. */
+.ov-tracks { --ov-label: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; min-width: 0; }
+.ov-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 600 12px var(--sans);
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.ov-sort:hover { color: var(--ink-2); }
+.ov-sort[aria-pressed="true"] { color: var(--ink); }
+.ov-sort[aria-pressed="true"]::after { content: " ↓"; }
 .ov-track { position: relative; height: 22px; min-width: 0; }
 .ov-bar {
   position: absolute;
@@ -306,7 +341,7 @@ section { padding-top: 40px; }
 .matrix-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 table { border-collapse: collapse; width: 100%; }
 .matrix { min-width: 760px; }
-.matrix th, .matrix td { padding: 10px 10px; text-align: left; }
+.matrix th, .matrix td { padding: 10px 8px; text-align: left; }
 .matrix thead th {
   font-size: 12px;
   font-weight: 600;
@@ -360,17 +395,39 @@ table { border-collapse: collapse; width: 100%; }
 }
 .b-name { font: 600 13.5px var(--mono); text-decoration: none; }
 a.b-name:hover { text-decoration: underline; }
-.cell { vertical-align: top; min-width: 92px; cursor: default; outline: none; }
-.cell:hover, .cell:focus-visible { background: var(--wash); }
+.cell { vertical-align: top; min-width: 76px; cursor: default; outline: none; }
+.cell.fail { vertical-align: middle; }
+/* The benchmark under the pointer is lit, both its rows, and the cell under it more. */
+.matrix tr.b-top:hover > *, .matrix tr.b-top:has(+ tr.b-sub:hover) > *,
+.matrix tr.b-top:hover + tr.b-sub > *, .matrix tr.b-sub:hover > * {
+  background-color: color-mix(in srgb, var(--wash) 50%, transparent);
+}
+.matrix tbody tr > .cell:hover, .cell:focus-visible { background-color: var(--wash); }
+/* On a screen too narrow for the table, the benchmark names stay in view. */
+.matrix tbody th[rowspan], .matrix thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--surface);
+}
+.matrix tr.b-top:hover > th[rowspan], .matrix tr.b-top:has(+ tr.b-sub:hover) > th[rowspan] {
+  background-color: var(--surface);
+  background-image: linear-gradient(color-mix(in srgb, var(--wash) 50%, transparent), color-mix(in srgb, var(--wash) 50%, transparent));
+}
+.matrix tr.g-sep th > span { position: sticky; left: 10px; }
 .cell:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.v { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+.v { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; font-size: 13.5px; white-space: nowrap; }
 .v .r { font-size: 12px; color: var(--muted); }
 .best .v .n { font-weight: 650; }
 .best .v .r { color: var(--ink-2); }
-.bar { display: block; height: 6px; margin-top: 7px; }
+.bar { display: block; height: 5px; margin-top: 5px; }
 .bar i { display: block; height: 100%; background: var(--bar); border-radius: 0 3px 3px 0; }
 .best .bar i { background: var(--accent); }
 .slow .bar i { background: var(--slow); }
+/* A benchmark's two rows read as one: no line between them, and lit together. */
+.matrix th.ml { width: auto; padding-left: 0; padding-right: 4px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.matrix tr.b-top > td, .matrix tr.b-top > th.ml { padding-bottom: 4px; }
+.matrix tbody tr.b-sub > * { border-top: 0; padding-top: 4px; }
 .status { display: inline-flex; flex: none; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
 .status svg { width: 13px; height: 13px; flex: none; }
 .status.build-failed { color: var(--serious); font-weight: 600; }
@@ -463,16 +520,50 @@ tbody.closed .cstd-row { display: none; }
 .legend button[aria-pressed="false"] { color: var(--muted); }
 .legend button[aria-pressed="false"] i { opacity: 0.3; }
 .legend i { width: 14px; height: 2px; border-radius: 1px; }
-.history svg { display: block; width: 100%; height: auto; overflow: visible; }
-.history .grid line { stroke: var(--grid); stroke-width: 1; }
-.history .axis text, .history .end text { font: 11.5px var(--sans); fill: var(--muted); }
-.history .end text { fill: var(--ink-2); font-family: var(--mono); }
-.history .cross { stroke: var(--axis); stroke-width: 1; }
-.history .h-flag { pointer-events: none; }
-.history .h-flag path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.history .h-flag path.halo { stroke: var(--surface); stroke-width: 5; }
-.history .h-flag.bad path:not(.halo) { stroke: var(--critical); }
-.history .h-flag.good path:not(.halo) { stroke: var(--good); }
+.legend-base { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 2px 0; color: var(--muted); }
+.legend .legend-base i { height: 0; border-radius: 0; border-top: 1.5px dashed var(--axis); }
+.h-chart { height: 440px; }
+.h-zoom {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.h-zoom button {
+  min-width: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.h-zoom button:hover { background: var(--wash); color: var(--ink); }
+.h-pick {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 3px 3px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.h-pick select {
+  font: inherit;
+  font-size: 13.5px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.h-pick select:hover { background: var(--wash); }
+#history .section-head { align-items: center; }
+#history .section-head .h-zoom { margin-left: auto; }
 .empty { margin: 8px 4px 12px; color: var(--muted); font-size: 14px; }
 
 /* Compilers and benchmarks */
@@ -510,6 +601,19 @@ tbody.closed .cstd-row { display: none; }
 .bench-head h3 a { text-decoration: none; }
 .bench-head h3 a:hover { text-decoration: underline; }
 .bench-origin { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.bench-hist {
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.bench-hist:hover { background: var(--wash); color: var(--ink); }
+.bench-hist { margin-left: auto; }
+.bench-origin + .bench-hist { margin-left: 0; }
 .bench-text { margin: 6px 0 16px; max-width: 820px; font-size: 13.5px; color: var(--ink-2); }
 .bench-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px 36px; }
 .bench-chart h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -615,6 +719,13 @@ tbody.closed .cstd-row { display: none; }
 .tip .t-row { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .tip .t-row i { width: 12px; height: 2px; border-radius: 1px; flex: none; }
 .tip .t-row b { color: var(--ink); font-weight: 600; margin-left: auto; padding-left: 12px; }
+.tip .t-row b.t-fail { color: var(--critical); }
+.tip .t-grid { display: grid; grid-template-columns: 12px 1fr auto auto; align-items: center; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+.tip .t-grid i { width: 12px; height: 2px; border-radius: 1px; }
+.tip .t-grid b { color: var(--ink); font-weight: 600; text-align: right; }
+.tip .t-grid b.t-fail { color: var(--critical); }
+.tip .t-grid .t-span { grid-column: span 2; }
+.tip .t-col { font-size: 11px; color: var(--muted); text-align: right; }
 .tip .t-why { color: var(--ink); font-weight: 600; }
 .tip .t-why.build-failed { color: var(--serious); }
 .tip .t-why.miscompiled { color: var(--critical); }
@@ -623,6 +734,7 @@ tbody.closed .cstd-row { display: none; }
 .tip .t-change .bad { color: var(--critical); font-weight: 700; }
 .tip .t-change .good { color: var(--good); font-weight: 700; }
 .tip .t-step { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tip .t-measure + .t-measure { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--grid); }
 
 @media (max-width: 640px) {
   .v-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -637,6 +749,8 @@ tbody.closed .cstd-row { display: none; }
   .intro { padding-top: 36px; }
   .overall { grid-template-columns: max-content 1fr; padding: 14px; }
   .ov-pass { grid-column: 2; text-align: left; margin-top: -6px; }
+  .ov-blank { display: none; }
+  .ov-tracks { --ov-label: 44px; gap: 0 12px; }
   /* In the benchmark charts the ratio is short enough to stay on the bar's line. */
   .overall.bars { grid-template-columns: max-content minmax(0, 1fr) max-content; }
   .bars .ov-pass { grid-column: auto; text-align: right; margin-top: 0; }
