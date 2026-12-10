@@ -2,8 +2,9 @@
 """Add a bench.py result to the site's data.
 
 The full result goes to site/data/runs/<id>.json. site/data/index.json lists
-every run with its summary scores, which is all the history chart needs, and
-is rebuilt from the run files on every publish. The
+every run with its summary scores, and site/data/history/<bench>.json every
+run's values for one benchmark; both are rebuilt from the run files on every
+publish. The
 benchmark sources, with every header they include, go under site/src/ for the
 source viewer, listed in site/data/sources.json. compilers-info.toml and the
 benchmark descriptions go to site/data/compilers.json and benchmarks.json, and
@@ -59,7 +60,10 @@ def summarize(run: dict) -> dict:
                 base_mean = math.exp(sum(math.log(v) for v in base.values()) / len(base))
                 scores = {}
                 for c in compilers:
-                    if not any(r["compiler"] == c and r["target"] == t and r["status"] != "unsupported"
+                    # Not built for this CPU, or not at this level in a run
+                    # from before it had four.
+                    if not any(r["compiler"] == c and r["target"] == t and r["preset"] == p
+                               and r["bench"] in scored and r["status"] != "unsupported"
                                for r in run["results"]):
                         continue
                     logs = [math.log(results[(c, t, p, b)][key] / base[b]) for b in base
@@ -122,6 +126,35 @@ def write_index():
         })
     index = {"runs": entries, "latest": entries[-1]["id"]}
     (DATA / "index.json").write_text(json.dumps(index, indent=1) + "\n")
+    write_history(runs)
+
+
+def write_history(runs: list[dict]) -> None:
+    """Write history/<bench>.json for each benchmark: every compiler's cycles
+    and bytes on each CPU and preset, one entry per run listed in its "runs",
+    null where it did not pass. A failed run's status is kept by its position.
+    The site fetches one only when it is asked for."""
+    hist = {}
+    ids = [run["id"] for run in runs]
+    for i, run in enumerate(runs):
+        for b, about in run["benchmarks"].items():
+            if about.get("tier") in ("core", "extended"):
+                hist.setdefault(b, {})
+        for r in run["results"]:
+            if r["bench"] not in hist or r["status"] == "unsupported":
+                continue
+            s = (hist[r["bench"]].setdefault(r["target"], {}).setdefault(r["preset"], {})
+                 .setdefault(r["compiler"], {"cycles": [None] * len(runs), "size": [None] * len(runs)}))
+            if r["status"] == "ok":
+                s["cycles"][i] = r["cycles"]
+                s["size"][i] = r["size"]
+            else:
+                s.setdefault("status", {})[str(i)] = r["status"]
+    out = DATA / "history"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    for b, h in hist.items():
+        (out / f"{b}.json").write_text(json.dumps({"runs": ids, **h}, separators=(",", ":")) + "\n")
 
 
 def tidy(line: str) -> str:

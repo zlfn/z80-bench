@@ -32,7 +32,9 @@ LIBC_INCLUDE = ROOT / "toolchains" / "libc" / "include"
 BUILD = ROOT / "build"
 TICKS = ROOT / ".cache" / "bin" / "z88dk-ticks"
 TARGETS = ("z80", "sm83")
-PRESETS = ("speed", "size")
+# From the smallest code to the fastest: -Oz, -Os, -O2 and -O3 where a
+# compiler has them.
+PRESETS = ("minsize", "size", "speed", "aggressive")
 # Well above the slowest correct run here, gb-llvm's pi32 on the SM83. A program
 # still running at this point never gets to where ticks is waiting, which
 # counts as miscompiled.
@@ -763,9 +765,22 @@ def main():
     subprocess.run([ROOT / "tools" / "build-ticks.sh"], check=True)
     expect = {b.name: expected_result(b) for b in benches + probes}
 
-    # A compiler with no flags for a target does not support it.
-    jobs = [(n, all_compilers[n].get(t, {}).get(p), b, t, p)
-            for n in names for t in targets for p in presets for b in benches]
+    # A compiler with no flags for a target does not support it. Presets with
+    # the same flags are built and run once, and the results copied to the
+    # others below.
+    jobs = []
+    copies = {}
+    for n in names:
+        for t in targets:
+            runs = {}
+            for p in presets:
+                flags = all_compilers[n].get(t, {}).get(p)
+                key = None if flags is None else tuple(flags)
+                if key in runs:
+                    copies.setdefault((n, t, runs[key]), []).append(p)
+                else:
+                    runs[key] = p
+                    jobs += [(n, flags, b, t, p) for b in benches]
     # A probe is built once per compiler, for its first CPU and for speed,
     # with the option for the newest standard it has.
     for n in names:
@@ -777,6 +792,10 @@ def main():
         futures = [pool.submit(job, n, toolchains[n], flags, b, t, p, expect[b.name])
                    for n, flags, b, t, p in jobs]
         results = [f.result() for f in futures]
+    # The C feature probes are only ever built for speed, and are not copied.
+    probe_names = {b.name for b in probes}
+    results += [r | {"preset": p} for r in results if r["bench"] not in probe_names
+                for p in copies.get((r["compiler"], r["target"], r["preset"]), [])]
 
     by_name = {b.name: b for b in benches + probes}
     names_of_empties = {e.name for e in empties.values()}
