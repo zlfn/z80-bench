@@ -24,7 +24,7 @@ const SERIES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6", "--s7", "--s8"];
 // others take the colors left, in display order.
 const SERIES_FIXED = { "llvm-z80": "--s1", sdcc: "--s2", "80cc": "--s3" };
 
-const state = { target: "z80", preset: "speed", rank: "cycles", tier: "core", hview: "time", hbench: "" };
+const state = { target: "z80", preset: "size", rank: "cycles", tier: "core", hview: "time", hbench: "" };
 let index = null;
 let run = null;
 let sources = {};
@@ -1574,8 +1574,9 @@ function setupControls() {
   const hint = $("preset-hint");
   const showHint = () => showTip(hint, (t) => {
     t.append(el("div", { class: "t-head" }, "Optimization levels"),
-      el("div", {}, "Minsize, Optsize, Optspeed and Aggressive build with -Oz, -Os, -O2 and -O3 where a compiler has them."),
-      el("div", { class: "t-step" }, "A compiler without a level takes the nearest setting it has. Each one's flags are under Compilers."));
+      el("div", {}, "Minsize, Optsize, Optspeed and Aggressive stand for -Oz, -Os, -O2 and -O3."),
+      el("div", { class: "t-step" }, "A compiler without a level uses its closest option, so two levels can show the same numbers. "
+        + "Each compiler's flags are in the Compilers section."));
   });
   hint.addEventListener("pointerenter", showHint);
   hint.addEventListener("focus", showHint);
