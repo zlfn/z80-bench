@@ -410,13 +410,13 @@ function renderOverall() {
   $("show-all").hidden = !cs.some((c) => hidden.has(c));
 }
 
-// A red "!" when any benchmark failed to build or gave a wrong result on
-// the selected CPU and preset; the title says how many of each.
-function failMark(c) {
+// A red "!" when any benchmark of the tier failed to build or gave a wrong
+// result on the selected CPU at the preset; the title says how many of each.
+function failMark(c, preset = state.preset, tier = "core") {
   const counts = {};
   for (const r of run.results) {
-    if (r.compiler === c && r.target === state.target && r.preset === state.preset
-        && tierOf(r.bench) === "core" && r.status !== "ok" && r.status !== "unsupported") {
+    if (r.compiler === c && r.target === state.target && r.preset === preset
+        && tierOf(r.bench) === tier && r.status !== "ok" && r.status !== "unsupported") {
       counts[r.status] = (counts[r.status] || 0) + 1;
     }
   }
@@ -1369,13 +1369,80 @@ function renderCompilers() {
   }
 }
 
+const BAR_TEXT = { cycles: compact, size: (n) => n.toLocaleString("en-US") };
+
+// Each compiler's geometric mean over the benchmarks `bs` at every level,
+// keyed "compiler:preset", scored as publish.py scores the core ones: its
+// ratio to the baseline over the benchmarks both passed, times the
+// baseline's own geometric mean. A benchmark it failed so counts as being
+// as fast and as small, next to the baseline, as the ones it passed.
+function levelMeans(cs, bs) {
+  const geo = (xs) => Math.exp(xs.reduce((s, x) => s + Math.log(x), 0) / xs.length);
+  const ok = (r) => r?.status === "ok";
+  const means = {};
+  for (const p of PRESETS) {
+    const base = bs.map((b) => resultFor(baseline(), b, p));
+    for (const c of cs) {
+      const rs = bs.map((b) => resultFor(c, b, p));
+      const m = { ran: rs.some((r) => r && r.status !== "unsupported") };
+      for (const [key] of HISTORY_METRICS) {
+        const both = rs.map((r, k) => [r, base[k]]).filter(([r, b]) => ok(r) && ok(b));
+        const score = both.length ? geo(both.map(([r, b]) => r[key] / b[key])) : null;
+        m[key] = score && { score, value: Math.round(score * geo(base.filter(ok).map((b) => b[key]))) };
+      }
+      means[`${c}:${p}`] = m;
+    }
+  }
+  return means;
+}
+
+// The card above the benchmarks: every compiler at every level, over all
+// the tier's benchmarks, in cycles and in bytes.
+function meanCard(cs) {
+  const bs = benches();
+  const means = levelMeans(cs, bs);
+  const charts = el("div", { class: "bench-charts" });
+  for (const [metric, title] of HISTORY_METRICS) {
+    const rows = [];
+    for (const c of cs) {
+      for (const p of PRESETS) {
+        const m = means[`${c}:${p}`];
+        const v = m[metric]?.value ?? null;
+        rows.push({
+          name: el("span", {}, label(c), failMark(c, p, state.tier), " ",
+            el("span", { class: "preset" }, PRESET_NAME[p].toLowerCase())),
+          first: p === PRESETS[0] && c !== cs[0],
+          value: v,
+          text: v == null ? "" : BAR_TEXT[metric](v),
+          missing: el("span", { class: "ov-none" }, m.ran ? "nothing passed" : "not run"),
+          note: el("div", { class: "ov-pass" }, v == null ? "" : ratio(m[metric].score)),
+        });
+      }
+    }
+    const bars = el("div", { class: "overall bars" });
+    barRows(bars, rows);
+    charts.append(el("div", { class: "bench-chart" }, el("h4", {}, title), bars));
+  }
+  // History has the geometric mean of the core benchmarks only.
+  let histLink = null;
+  if (state.tier === "core") {
+    histLink = el("button", { type: "button", class: "bench-hist" }, "History");
+    histLink.addEventListener("click", () => showBenchHistory(""));
+  }
+  return el("article", { class: "bench bench-mean", id: "bench-mean" },
+    el("header", { class: "bench-head" }, el("h3", {}, "Geometric mean"), histLink),
+    el("p", { class: "bench-text" }, `Each compiler's geometric mean over the ${bs.length} ${state.tier} benchmarks below, `
+      + "at every level."),
+    charts);
+}
+
 // Every compiler with both presets, in cycles and in bytes, on the selected CPU.
 function renderBenchmarks() {
   const box = $("bench-cards");
   box.replaceChildren();
   const cs = compilers();
   const base = baseline();
-  const fmt = { cycles: compact, size: (n) => n.toLocaleString("en-US") };
+  if (cs.length) box.append(meanCard(cs));
   for (const b of benches()) {
     const about = benchInfo[b] || run.benchmarks[b];
     const charts = el("div", { class: "bench-charts" });
@@ -1390,7 +1457,7 @@ function renderBenchmarks() {
             name: el("span", {}, label(c), " ", el("span", { class: "preset" }, PRESET_NAME[p].toLowerCase())),
             first: p === PRESETS[0] && c !== cs[0],
             value: v,
-            text: v == null ? "" : fmt[metric](v),
+            text: v == null ? "" : BAR_TEXT[metric](v),
             missing: el("span", { class: "fail-why", title: r?.detail || "" }, statusChip(r),
               r?.reason ? el("span", { class: "why" }, r.reason) : null),
             note: el("div", { class: "ov-pass" }, v != null && bv ? ratio(v / bv) : ""),
