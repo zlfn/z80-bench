@@ -21,7 +21,7 @@ sccz80 = { version = "v26468-4522364999-20261011", checked = "2026-10-12" }
 "ez80-clang" = { version = "19.1.0 ef28e9c54cd1, z88dk v26468-4522364999-20261011", checked = "2026-10-12" }
 fcc = { version = "7b2a72e", checked = "2026-10-12" }
 hitech = { version = "3.09-21", checked = "2026-10-12" }
-uc80 = { version = "0.7.0", checked = "2026-10-12" }
+uc80 = { version = "0.9.1, uc_core 0.5.0, upeepz80 0.2.8", checked = "2026-12-14" }
 dcc = { version = "c98156fe", checked = "2026-10-13" }
 "gb-llvm" = { version = "21.0.0git 5bc8de9127f7", checked = "2026-10-12" }
 
@@ -34,7 +34,7 @@ sccz80 = { result = "no", note = "main returns what value() left.", checked = "2
 "ez80-clang" = { result = "ok", note = "Sets HL to 0 after the call.", checked = "2026-10-14" }
 fcc = { result = "no", note = "main returns what value() left.", checked = "2026-10-14" }
 hitech = { result = "no", note = "main jumps to value().", checked = "2026-10-14" }
-uc80 = { result = "no", note = "main returns what value() left.", checked = "2026-10-14" }
+uc80 = { result = "ok", note = "Sets HL to 0 after the call.", checked = "2026-12-14" }
 dcc = { result = "ok", note = "Sets HL to 0 after the call.", checked = "2026-10-14" }
 "gb-llvm" = { result = "ok", note = "Sets HL to 0 after the call.", checked = "2026-10-14" }
 
@@ -73,7 +73,7 @@ sccz80 = { result = "no", note = "No diagnostic." }
 "ez80-clang" = { result = "ok", note = "Error: \"too many arguments to function call, expected 0, have 1\"." }
 fcc = { result = "no", note = "No diagnostic." }
 hitech = { result = "no", note = "No diagnostic." }
-uc80 = { result = "no", note = "No diagnostic." }
+uc80 = { result = "ok", note = "Error: \"function expects 0 argument(s), got 1\"." }
 dcc = { result = "no", note = "No diagnostic." }
 "gb-llvm" = { result = "ok", note = "Error: \"too many arguments to function call, expected 0, have 1\"." }
 
@@ -86,7 +86,7 @@ sccz80 = { result = "no", note = "Case 1 diagnosed, but not case 2. Has no inlin
 "ez80-clang" = { result = "no", note = "Cases 1, 2 and 4 diagnosed, but not case 3." }
 fcc = { result = "no", note = "Case 1 diagnosed, but not case 2. Has no inline or _Alignas for cases 3 and 4." }
 hitech = { result = "no", note = "Case 1 diagnosed; case 2 only warned of as unused. Has no inline or _Alignas for cases 3 and 4." }
-uc80 = { result = "no", note = "No diagnostic for any case." }
+uc80 = { result = "ok", note = "All four cases diagnosed." }
 dcc = { result = "no", note = "Case 2 diagnosed, but not cases 1 and 3. Has no _Alignas for case 4." }
 "gb-llvm" = { result = "no", note = "Cases 1, 2 and 4 diagnosed, but not case 3." }
 
@@ -99,7 +99,7 @@ sccz80 = { result = "no", note = "Case 3 diagnosed, but not cases 1 and 2." }
 "ez80-clang" = { result = "no", note = "Cases 1 and 3 diagnosed, but not case 2." }
 fcc = { result = "no", note = "Case 3 diagnosed, but not cases 1 and 2." }
 hitech = { result = "no", note = "No diagnostic for cases 2 and 3. Has no const for case 1." }
-uc80 = { result = "no", note = "No diagnostic for any case." }
+uc80 = { result = "ok", note = "All three cases diagnosed." }
 dcc = { result = "no", note = "No diagnostic for any case." }
 "gb-llvm" = { result = "ok", note = "All three cases diagnosed." }
 
@@ -112,7 +112,7 @@ sccz80 = { result = "no", note = "No diagnostic for case 2. Cannot initialize a 
 "ez80-clang" = { result = "ok", note = "Both cases diagnosed." }
 fcc = { result = "no", note = "Case 2 diagnosed. Cannot initialize a local structure for the file and case 1." }
 hitech = { result = "no", note = "Case 2 diagnosed. Cannot initialize a local structure for the file and case 1." }
-uc80 = { result = "no", note = "No diagnostic for either case." }
+uc80 = { result = "ok", note = "Both cases diagnosed." }
 dcc = { result = "no", note = "Case 2 diagnosed, but not case 1." }
 "gb-llvm" = { result = "ok", note = "Both cases diagnosed." }
 
@@ -125,7 +125,7 @@ sccz80 = { result = "no", note = "Rejects the valid file as well: \"Cannot not d
 "ez80-clang" = { result = "ok", note = "Error: \"tentative definition has type 'struct never' that is never completed\"." }
 fcc = { result = "ok", note = "Error: \"struct/union not declared\"." }
 hitech = { result = "no", note = "Rejects the valid file as well: \"undefined struct/union: later\"." }
-uc80 = { result = "no", note = "No diagnostic." }
+uc80 = { result = "ok", note = "Error: \"tentative definition of 'incomplete' has incomplete type\"." }
 dcc = { result = "no", note = "No diagnostic." }
 "gb-llvm" = { result = "ok", note = "Error: \"tentative definition has type 'struct never' that is never completed\"." }
 
@@ -138,7 +138,7 @@ sccz80 = { result = "no", note = "No diagnostic for either case." }
 "ez80-clang" = { result = "no", note = "Case 1 diagnosed, but not case 2." }
 fcc = { result = "no", note = "Rejects the valid file as well: \"storage class mismatch\"." }
 hitech = { result = "no", note = "Only warns that the variables are unused." }
-uc80 = { result = "no", note = "No diagnostic for either case." }
+uc80 = { result = "ok", note = "Both cases diagnosed." }
 dcc = { result = "no", note = "No diagnostic for either case." }
 "gb-llvm" = { result = "no", note = "Case 1 diagnosed, but not case 2." }
 
@@ -151,7 +151,7 @@ sccz80 = { result = "ok", note = "Error at the lone backslash: \"Missing token, 
 "ez80-clang" = { result = "no", note = "No diagnostic." }
 fcc = { result = "no", note = "Its preprocessor has no ##: \"missing semicolon\" for the valid file." }
 hitech = { result = "no", note = "Its preprocessor has no ##: \"illegal '#' directive\"." }
-uc80 = { result = "ok", note = "Error at the lone backslash: \"lexical error at byte 0x5c\"." }
+uc80 = { result = "ok", note = "Error: \"token pasting cannot form a universal character name\"." }
 dcc = { result = "ok", note = "Error: \"identifier expected near '\\'\"." }
 "gb-llvm" = { result = "no", note = "No diagnostic." }
 
@@ -164,7 +164,7 @@ sccz80 = { result = "ok", note = "Error from z88dk's preprocessor: \"invalid tok
 "ez80-clang" = { result = "ok", note = "Error: \"invalid token at start of a preprocessor expression\"." }
 fcc = { result = "no", note = "Its preprocessor warns about the valid #if as well: \"Unexpected text following preprocessor command\"." }
 hitech = { result = "ok", note = "Error: \"Illegal character \\\" in preprocessor if\"." }
-uc80 = { result = "no", note = "No diagnostic." }
+uc80 = { result = "ok", note = "Error: \"string literal in preprocessor integer expression\"." }
 dcc = { result = "no", note = "No diagnostic." }
 "gb-llvm" = { result = "ok", note = "Error: \"invalid token at start of a preprocessor expression\"." }
 
@@ -177,7 +177,7 @@ sccz80 = { result = "ok", note = "Warning from z88dk's preprocessor: \"truncated
 "ez80-clang" = { result = "ok", note = "Error: \"unterminated /* comment\"." }
 fcc = { result = "no", note = "Its preprocessor never finished; it was stopped after 60 seconds." }
 hitech = { result = "no", note = "No diagnostic." }
-uc80 = { result = "no", note = "No diagnostic." }
+uc80 = { result = "ok", note = "Error: \"unterminated block comment\"." }
 dcc = { result = "no", note = "No diagnostic." }
 "gb-llvm" = { result = "ok", note = "Error: \"unterminated /* comment\"." }
 
@@ -190,7 +190,7 @@ sccz80 = { result = "no", note = "No diagnostic." }
 "ez80-clang" = { result = "ok", note = "Error: \"incomplete type 'struct opaque' where a complete type is required\"." }
 fcc = { result = "ok", note = "Error: \"invalid type conversion\"." }
 hitech = { result = "no", note = "No diagnostic." }
-uc80 = { result = "no", note = "No diagnostic." }
+uc80 = { result = "ok", note = "Error: \"value of an incomplete structure or union\"." }
 dcc = { result = "no", note = "Rejects a structure cast to void even when it is complete: \"unsupported expression statement\"." }
 "gb-llvm" = { result = "ok", note = "Error: \"incomplete type 'struct opaque' where a complete type is required\"." }
 
@@ -203,7 +203,7 @@ sccz80 = { result = "no", note = "No diagnostic." }
 "ez80-clang" = { result = "no", note = "No diagnostic: z88dk's <stdarg.h> gives it sccz80's macros." }
 fcc = { result = "no", note = "No diagnostic." }
 hitech = { result = "no", note = "No diagnostic." }
-uc80 = { result = "no", note = "No diagnostic." }
+uc80 = { result = "ok", note = "Error: \"va_start requires a variadic function\"." }
 dcc = { result = "no", note = "No diagnostic." }
 "gb-llvm" = { result = "ok", note = "Error: \"'va_start' used in function with fixed args\". Its back end cannot compile the variadic function the file needs." }
 
@@ -216,7 +216,7 @@ sccz80 = { result = "no", note = "Has no _Static_assert." }
 "ez80-clang" = { result = "ok", note = "Warning with -pedantic: \"expression is not an integer constant expression; folding it to a constant is a GNU extension\"." }
 fcc = { result = "no", note = "Has no _Static_assert." }
 hitech = { result = "no", note = "Has no _Static_assert." }
-uc80 = { result = "no", note = "No diagnostic." }
+uc80 = { result = "ok", note = "Error: \"static assertion requires an integer constant expression\"." }
 dcc = { result = "ok", note = "Error: \"constant integer expression expected near 'a'\"." }
 "gb-llvm" = { result = "ok", note = "Warning with -pedantic: \"expression is not an integer constant expression; folding it to a constant is a GNU extension\"." }
 
@@ -229,7 +229,7 @@ sccz80 = { result = "no", note = "Rejects the valid bit-field width as well: \"C
 "ez80-clang" = { result = "ok", note = "Error: \"incomplete definition of type 'struct self'\"." }
 fcc = { result = "no", note = "Rejects the valid bit-field width as well: \"bad type\"." }
 hitech = { result = "no", note = "Rejects the valid bit-field width as well: \"integer constant expected\"." }
-uc80 = { result = "no", note = "No diagnostic." }
+uc80 = { result = "ok", note = "Error: \"member access requires a complete structure or union\"." }
 dcc = { result = "no", note = "Rejects the valid bit-field width as well: \"unsupported sizeof expression\"." }
 "gb-llvm" = { result = "ok", note = "Error: \"incomplete definition of type 'struct self'\"." }
 
@@ -255,7 +255,7 @@ sccz80 = { result = "no", note = "Has no variable-length arrays." }
 "ez80-clang" = { result = "no", note = "No diagnostic for either case." }
 fcc = { result = "no", note = "Has no variable-length arrays." }
 hitech = { result = "no", note = "Has no variable-length arrays." }
-uc80 = { result = "no", note = "No diagnostic for either case." }
+uc80 = { result = "ok", note = "Both cases diagnosed." }
 dcc = { result = "no", note = "Has no variable-length arrays." }
 "gb-llvm" = { result = "no", note = "No diagnostic for either case." }
 
@@ -268,6 +268,6 @@ sccz80 = { result = "no", note = "Has no _Atomic." }
 "ez80-clang" = { result = "ok", note = "Error: \"accessing a member of an atomic structure or union is undefined behavior\"." }
 fcc = { result = "no", note = "Has no _Atomic." }
 hitech = { result = "no", note = "Has no _Atomic." }
-uc80 = { result = "no", note = "No diagnostic for either case." }
+uc80 = { result = "ok", note = "Both cases diagnosed." }
 dcc = { result = "no", note = "Has no _Atomic." }
 "gb-llvm" = { result = "ok", note = "Error: \"accessing a member of an atomic structure or union is undefined behavior\"." }
