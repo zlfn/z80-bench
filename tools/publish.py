@@ -239,9 +239,10 @@ def cstd_features() -> list[dict]:
 
 def cstd_info() -> dict:
     """Every C feature cppstat lists, in its order: what the compilers did with
-    those checked manually, and why the others that no probe runs are not
-    checked."""
+    those checked manually, which failed probes the standard allows, and why
+    the others that no probe runs are not checked."""
     manual = tomllib.loads((CSTD / "manual.toml").read_text())
+    allowed = tomllib.loads((CSTD / "allowed.toml").read_text())
     features = []
     for f in cstd_features():
         std = f["standard"].lower()
@@ -249,6 +250,8 @@ def cstd_info() -> dict:
                 "papers": f["papers"], "check": f.get("check", "run")}
         if item["check"] == "manual":
             item["results"] = manual[std][f["name"]]
+        if f["name"] in allowed.get(std, {}):
+            item["allowed"] = allowed[std][f["name"]]
         if "why" in f:
             item["why"] = f["why"]
         features.append(item)

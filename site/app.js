@@ -1229,7 +1229,26 @@ function descNodes(text) {
   return out;
 }
 
-const CSTD_MARK = { ok: "✓", bad: "✗", no: "—" };
+const CSTD_MARK = { ok: "✓", allowed: "✓", bad: "✗", no: "—" };
+
+// How a compiler did with a feature, given its probe's result. "allowed" is a
+// failure that is hard to call a violation of the standard, and counts as
+// working: allowed.toml and manual.toml say which those are.
+function cstdKind(f, c, r) {
+  if (f.check === "manual") return f.results[c]?.result || "";
+  if (!r) return "";
+  if (r.status === "ok") return "ok";
+  if (cstdAllowed(f, c, r)) return "allowed";
+  return r.status === "miscompiled" ? "bad" : "no";
+}
+
+const cstdWorks = (kind) => kind === "ok" || kind === "allowed";
+
+// Only the failure the note is about: another one of the same probe counts.
+function cstdAllowed(f, c, r) {
+  const a = f.allowed?.[c];
+  return a && (r.detail || "").includes(a.detail) ? a : null;
+}
 
 function hoverTip(td, fill) {
   td.tabIndex = 0;
@@ -1241,12 +1260,14 @@ function hoverTip(td, fill) {
 }
 
 function cstdCell(r, c, feature) {
-  const kind = !r ? "" : r.status === "ok" ? "ok" : r.status === "miscompiled" ? "bad" : "no";
+  const kind = cstdKind(feature, c, r);
   const td = el("td", { class: `res ${kind}` }, CSTD_MARK[kind] || "");
   if (r && r.status !== "ok") {
+    const allowed = cstdAllowed(feature, c, r);
     hoverTip(td, (t) => {
       t.append(el("div", { class: "t-head" }, label(c)), el("div", {}, ...descNodes(feature.description)));
-      if (r.reason) t.append(el("div", { class: `t-why ${r.status}` }, r.reason));
+      if (allowed) t.append(el("div", { class: "t-why" }, allowed.note));
+      else if (r.reason) t.append(el("div", { class: `t-why ${r.status}` }, r.reason));
       if (r.detail && r.detail.toLowerCase() !== (r.reason || "").toLowerCase()) t.append(el("div", {}, r.detail));
     });
   }
@@ -1293,7 +1314,6 @@ function renderCstd() {
   if (cstdShown === cs.join()) return;
   cstdShown = cs.join();
   const res = (c, b) => run.results.find((r) => r.compiler === c && r.bench === b);
-  const works = (c, f) => (f.check === "manual" ? f.results[c]?.result === "ok" : res(c, f.bench)?.status === "ok");
 
   const table = $("cstd-table");
   table.replaceChildren();
@@ -1333,7 +1353,7 @@ function renderCstd() {
       el("th", { scope: "rowgroup" }, toggle, el("span", { class: "f-papers" }, draftLink())),
       el("td", { class: "papers" }, draftLink()));
     for (const c of cs) {
-      const n = rows.filter((f) => works(c, f)).length;
+      const n = rows.filter((f) => cstdWorks(cstdKind(f, c, res(c, f.bench)))).length;
       // One hue, deeper the more of the standard works.
       const share = n / rows.length;
       group.append(el("td", { class: "cstd-sum", title: `${label(c)}: ${n} of ${rows.length} ${std} features work`,

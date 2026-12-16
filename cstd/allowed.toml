@@ -1,0 +1,32 @@
+# The probes that fail in a way that is hard to call a violation of the
+# standard: the compiler declines something the standard lets it decline and
+# says so, or it has the feature itself and fails on something else the probe
+# needs. The site shows these with a yellow check and counts them as working.
+#
+# "detail" is part of the message the probe failed with, so a compiler that
+# starts to fail in another way counts as failing again, and one that passes
+# needs no entry. "note" is what the site says about it. manual.toml has the
+# same for the features checked manually, as result = "allowed".
+#
+# Declining has to be declared the way the standard asks for. 80cc, sccz80
+# and zsdcc have no variable-length arrays either, but do not define
+# __STDC_NO_VLA__, and __STDC_NO_THREADS__ covers <threads.h> only, not
+# _Thread_local.
+
+[c99.vla]
+sdcc = { detail = "object of variable length array type not supported", note = "Has none and says so with __STDC_NO_VLA__, which the standard has allowed since C11." }
+
+[c11.alignas-alignof]
+sdcc = { detail = "invalid alignment specified: 4", note = "Has no alignment above 1, the most its types need. Whether to support more is implementation-defined." }
+zsdcc = { detail = "invalid alignment specified: 4", note = "Has no alignment above 1, the most its types need. Whether to support more is implementation-defined." }
+
+[c23.has-c-attribute]
+zsdcc = { detail = "Returned 0x0", note = "Answers that it does not support nodiscard. Supporting an attribute is optional." }
+sccz80 = { detail = "Returned 0x0", note = "Answers that it does not support nodiscard. Supporting an attribute is optional." }
+
+[c23.keyword-spellings]
+"ez80-clang" = { detail = "thread-local storage is not supported", note = "Knows all the new spellings. What it lacks is thread-local storage itself, which is under C11." }
+"gb-llvm" = { detail = "thread-local storage is not supported", note = "Knows all the new spellings. What it lacks is thread-local storage itself, which is under C11." }
+
+[c23.variadic-no-named]
+"ez80-clang" = { detail = "too few arguments provided to function-like macro", note = "The compiler has it, but z88dk's <stdarg.h>, which it is used with here, does not." }

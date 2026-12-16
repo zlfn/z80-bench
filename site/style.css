@@ -15,6 +15,8 @@
   --good: #006300;
   --serious: #b9541c;
   --slow: #c98500;
+  --allowed: #967000;
+  --allowed-fill: #f2c200;
   --overfit: #8039b8;
   --bar: #96948b;
   --syn-comment: #706e68;
@@ -53,6 +55,8 @@
     --good: #0ca30c;
     --serious: #ec835a;
     --slow: #fab219;
+    --allowed: #f0c62e;
+    --allowed-fill: #b39322;
     --overfit: #c08cf0;
     --bar: #6d6c66;
     --syn-comment: #8f8d86;
@@ -89,6 +93,8 @@
   --good: #0ca30c;
   --serious: #ec835a;
   --slow: #fab219;
+  --allowed: #f0c62e;
+  --allowed-fill: #b39322;
   --overfit: #c08cf0;
   --bar: #6d6c66;
   --syn-comment: #8f8d86;
@@ -504,6 +510,7 @@ tbody.closed .cstd-row { display: none; }
 .cstd .f-papers { display: none; }
 .cstd td.res { text-align: center; font-weight: 700; }
 .cstd td.ok { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.cstd td.allowed { color: var(--allowed); background: color-mix(in srgb, var(--allowed-fill) 22%, transparent); }
 .cstd td.bad { color: var(--critical); background: color-mix(in srgb, var(--critical) 10%, transparent); }
 .cstd td.no { color: var(--muted); }
 /* Each entry keeps to one line; the key wraps between them. */
@@ -511,6 +518,7 @@ tbody.closed .cstd-row { display: none; }
 .cstd-key > span { white-space: nowrap; }
 .cstd-key b { margin: 0 3px 0 8px; }
 .cstd-key b.ok { color: var(--good); }
+.cstd-key b.allowed { color: var(--allowed); }
 .cstd-key b.bad { color: var(--critical); }
 .cstd-key b.no { color: var(--muted); }
 .cstd-key b.manual-mark { color: var(--ink-2); }

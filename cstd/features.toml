@@ -1,9 +1,11 @@
 # Every C language feature cppstat lists (https://cppstat.dev, CC0-1.0), in
 # cppstat's order. A feature a program can show working has a probe in
-# <standard>/<name>.c whose probe() returns 1 when it works. One that only a
-# compiler's diagnostics show is checked manually, check = "manual":
+# <standard>/<name>.c whose probe() returns 1 when it works; allowed.toml has
+# the failures that are hard to call a violation of the standard. One that only
+# a compiler's diagnostics show is checked manually, check = "manual":
 # <standard>/<name>.c is what each compiler was given, and manual.toml has what
-# it did. The rest have check = "none" and say why.
+# it did. The rest have check = "none" and say why: mostly that they are part
+# of the library, or that the standard leaves a compiler free to do without.
 
 [[feature]]
 standard = "C99"
@@ -188,7 +190,7 @@ name = "atomics"
 desc = "Atomic operations (`_Atomic`, `<stdatomic.h>`)"
 papers = { N1485 = "https://open-std.org/JTC1/SC22/WG14/www/docs/n1485.pdf" }
 check = "none"
-why = "Part of the C library."
+why = "Atomic types are optional."
 
 [[feature]]
 standard = "C11"
@@ -754,6 +756,8 @@ standard = "C2y"
 name = "void-expressions"
 desc = "Slay Some Earthly Demons X"
 papers = { N3409 = "https://open-std.org/JTC1/SC22/WG14/www/docs/n3409.pdf" }
+check = "none"
+why = "Removes an unreachable undefined behavior."
 
 [[feature]]
 standard = "C2y"
@@ -808,7 +812,8 @@ standard = "C2y"
 name = "pp-integer-expressions"
 desc = "Preprocessor integer expressions"
 papers = { N3465 = "https://open-std.org/JTC1/SC22/WG14/www/docs/n3465.pdf", N3505 = "https://open-std.org/JTC1/SC22/WG14/www/docs/n3505.pdf" }
-check = "manual"
+check = "none"
+why = "Now implementation-defined; any choice conforms."
 
 [[feature]]
 standard = "C2y"
@@ -837,7 +842,8 @@ standard = "C2y"
 name = "va-start-fixed"
 desc = "Slay Some Earthly Demons XVII"
 papers = { N3482 = "https://open-std.org/JTC1/SC22/WG14/www/docs/n3482.pdf" }
-check = "manual"
+check = "none"
+why = "Part of the C library (`<stdarg.h>`), which asks for no diagnostic."
 
 [[feature]]
 standard = "C2y"
@@ -868,7 +874,8 @@ standard = "C2y"
 name = "static-assert-ice"
 desc = "`static_assert` without UB"
 papers = { N3525 = "https://open-std.org/JTC1/SC22/WG14/www/docs/n3525.htm" }
-check = "manual"
+check = "none"
+why = "What else counts as an integer constant expression is implementation-defined."
 
 [[feature]]
 standard = "C2y"
@@ -924,7 +931,8 @@ standard = "C2y"
 name = "atomic-members"
 desc = "Earthly Demon: Accessing a Member of an Atomic Structure or Union"
 papers = { N3653 = "https://open-std.org/JTC1/SC22/WG14/www/docs/n3653.pdf" }
-check = "manual"
+check = "none"
+why = "Atomic types are optional."
 
 [[feature]]
 standard = "C2y"
