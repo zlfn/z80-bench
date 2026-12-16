@@ -356,11 +356,15 @@ function barRows(box, rows) {
   const max = Math.max(...shown.map((r) => r.value));
   const tone = barTones(shown.map((r) => [r.c, r.value]));
   // The longest bar leaves room for its label.
-  const at = (f) => `calc((100% - 72px) * ${f})`;
+  const at = (f) => `calc((100% - var(--bar-label)) * ${f})`;
+  let before = null;
   for (const r of rows) {
+    // A compiler's first row; on a phone only it has the compiler's name.
+    const lead = (r.c !== before ? " lead" : "") + (r.first ? " first" : "");
+    before = r.c;
     const off = r.hidden ? " off" : "";
-    box.append(el("div", { class: "ov-name" + (r.first ? " first" : "") + off }, r.name));
-    const track = el("div", { class: "ov-track" + (r.first ? " first" : "") + off });
+    box.append(el("div", { class: "ov-name" + lead + off }, r.name));
+    const track = el("div", { class: "ov-track" + lead + off });
     if (r.hidden) {
       // A hidden compiler keeps its score but not its bar, which would not be to scale.
       track.append(el("span", { class: "ov-hidden" }, r.text));
@@ -370,7 +374,7 @@ function barRows(box, rows) {
     } else {
       track.append(r.missing);
     }
-    if (r.first) r.note.classList.add("first");
+    if (lead) r.note.classList.add(...lead.trim().split(" "));
     if (r.hidden) r.note.classList.add("off");
     box.append(track, r.note);
   }
@@ -601,10 +605,6 @@ const FLAG = {
     size: [6.5, 11.4], color: "overfit" },
 };
 const HISTORY_METRICS = [["cycles", "Cycles"], ["size", "Bytes"]];
-// The plot's left and right margins: room for the axis labels and for the
-// names at the line ends.
-const H_LEFT = 56;
-const H_RIGHT = 100;
 
 // The chart on screen and what it shows. Its zoom, as start and end
 // percentages, lasts through every redraw; a benchmark's file is fetched once.
@@ -932,6 +932,14 @@ function insideZoom(extra) {
     moveOnMouseMove: !touch, preventDefaultMouseMove: !touch, ...extra };
 }
 
+// The plot's left and right margins: room for the axis labels and for the
+// names at the line ends. A narrow chart leaves no more than they take.
+function plotSides() {
+  if (hist.chart.getWidth() >= 520) return { left: 56, right: 100 };
+  const longest = Math.max(...hist.view.series.map((s) => label(s.c).length));
+  return { left: 44, right: 16 + 7 * longest };
+}
+
 function lineStyle(s) {
   return { width: 2, type: hist.view.dashed(s.c) ? [6, 4] : "solid", cap: "round", join: "round" };
 }
@@ -959,7 +967,8 @@ function timeOption(v) {
   const { series, colorVar } = hist.view;
   const text = axisText(v);
   const ids = index.runs.map((r) => r.id);
-  const grids = [{ left: H_LEFT, right: H_RIGHT, top: 28, height: 150 }, { left: H_LEFT, right: H_RIGHT, top: 226, height: 150 }];
+  const sides = plotSides();
+  const grids = [{ ...sides, top: 28, height: 150 }, { ...sides, top: 226, height: 150 }];
   const lines = [];
   const flags = [];
   hist.view.plotted = {};
@@ -1016,7 +1025,7 @@ function timeOption(v) {
     axisPointer: { link: [{ xAxisIndex: "all" }], animation: false },
     dataZoom: [
       zoomSlider(v, { id: "time", xAxisIndex: [0, 1], start: hist.range[0], end: hist.range[1],
-        left: H_LEFT, right: H_RIGHT, bottom: 8, height: 22, labelFormatter: (_, id) => (id ? id.slice(5) : "") }),
+        ...sides, bottom: 8, height: 22, labelFormatter: (_, id) => (id ? id.slice(5) : "") }),
       insideZoom({ id: "time-inside", xAxisIndex: [0, 1], start: hist.range[0], end: hist.range[1] }),
     ],
     series: [...lines, ...flags, ...HISTORY_METRICS.map((_, g) => ({
@@ -1036,6 +1045,7 @@ function mapOption(v) {
   const text = axisText(v);
   const ids = index.runs.map((r) => r.id);
   const [i0, i1] = historyWindow();
+  const sides = plotSides();
   const out = [];
   const overfit = [];
   for (const s of series) {
@@ -1081,8 +1091,7 @@ function mapOption(v) {
   });
   return {
     // The second grid holds only the time axis the period bar works on.
-    grid: [{ left: H_LEFT, right: H_RIGHT, top: 28, bottom: 74 },
-      { left: H_LEFT, right: H_RIGHT, bottom: 40, height: 1, show: false }],
+    grid: [{ ...sides, top: 28, bottom: 74 }, { ...sides, bottom: 40, height: 1, show: false }],
     xAxis: [{ ...value("Bytes", (n) => n.toLocaleString("en-US")), nameLocation: "end", nameGap: 12 },
       { type: "category", gridIndex: 1, data: ids, show: false }],
     yAxis: [{ ...value("Cycles", compact), nameLocation: "end", nameGap: 12,
@@ -1090,7 +1099,7 @@ function mapOption(v) {
     { type: "value", gridIndex: 1, show: false }],
     dataZoom: [
       zoomSlider(v, { id: "time", xAxisIndex: 1, start: hist.range[0], end: hist.range[1],
-        left: H_LEFT, right: H_RIGHT, bottom: 8, height: 22, labelFormatter: (_, id) => (id ? id.slice(5) : "") }),
+        ...sides, bottom: 8, height: 22, labelFormatter: (_, id) => (id ? id.slice(5) : "") }),
       insideZoom({ id: "map-x", xAxisIndex: 0 }),
       insideZoom({ id: "map-y", yAxisIndex: 0 }),
     ],
@@ -1293,9 +1302,10 @@ function renderCstd() {
   const cols = el("colgroup", {}, el("col", { class: "c-feature" }), el("col", { class: "c-paper" }));
   for (const c of cs) cols.append(el("col"));
   table.append(cols);
-  table.style.minWidth = `${340 + 72 * cs.length}px`;
+  table.style.setProperty("--compilers", cs.length);
 
-  const head = el("tr", {}, el("th", { scope: "col" }, "Feature"), el("th", { scope: "col" }, "Paper"));
+  const head = el("tr", {}, el("th", { scope: "col" }, "Feature"),
+    el("th", { scope: "col", class: "papers" }, "Paper"));
   for (const c of cs) head.append(el("th", { scope: "col", class: "c" }, el("span", { class: "c-name" }, label(c))));
   table.append(el("thead", {}, head));
 
@@ -1316,9 +1326,12 @@ function renderCstd() {
       store("cstd-closed", JSON.stringify([...now]));
     });
     const draft = STANDARD_DRAFT[std];
-    const group = el("tr", { class: "cstd-group" }, el("th", { scope: "rowgroup" }, toggle),
-      el("td", { class: "papers" }, draft
-        ? el("a", { href: `${WG14_DOCS}${draft.toLowerCase()}.pdf`, title: `The ${std} draft` }, draft) : ""));
+    const draftLink = () => (draft
+      ? el("a", { href: `${WG14_DOCS}${draft.toLowerCase()}.pdf`, title: `The ${std} draft` }, draft) : "");
+    // A phone has the papers under the name instead of in their own column.
+    const group = el("tr", { class: "cstd-group" },
+      el("th", { scope: "rowgroup" }, toggle, el("span", { class: "f-papers" }, draftLink())),
+      el("td", { class: "papers" }, draftLink()));
     for (const c of cs) {
       const n = rows.filter((f) => works(c, f)).length;
       // One hue, deeper the more of the standard works.
@@ -1329,7 +1342,8 @@ function renderCstd() {
     body.append(group);
     for (const f of rows) {
       const tr = el("tr", { class: "cstd-row" },
-        el("th", { scope: "row" }, el("a", { class: "f-name", href: `#src/${f.bench}` }, ...descNodes(f.description))),
+        el("th", { scope: "row" }, el("a", { class: "f-name", href: `#src/${f.bench}` }, ...descNodes(f.description)),
+          el("span", { class: "f-papers" }, ...paperLinks(f.papers))),
         el("td", { class: "papers" }, ...paperLinks(f.papers)));
       for (const c of cs) {
         tr.append(f.check === "manual" ? cstdManualCell(f.results[c], c, f) : cstdCell(res(c, f.bench), c, f));
@@ -1471,7 +1485,7 @@ function meanCard(cs) {
         const v = m[metric]?.value ?? null;
         rows.push({
           c,
-          name: el("span", {}, resultName(c, failMark(c, p, state.tier)), " ",
+          name: el("span", { class: "row-name" }, resultName(c), failMark(c, p, state.tier), " ",
             el("span", { class: "preset" }, PRESET_NAME[p].toLowerCase())),
           first: p === PRESETS[0] && c !== cs[0],
           value: v,
@@ -1498,6 +1512,26 @@ function meanCard(cs) {
     charts);
 }
 
+// The benchmarks whose charts were opened on a phone, where they start folded.
+const openBenches = new Set();
+
+// The button that folds a card's charts. Only a phone shows it.
+function foldButton(b, card) {
+  const button = el("button", { type: "button", class: "bench-fold" });
+  const sync = () => {
+    const open = openBenches.has(b);
+    card.classList.toggle("folded", !open);
+    button.setAttribute("aria-expanded", String(open));
+    button.textContent = open ? "Hide results" : "Show results";
+  };
+  button.addEventListener("click", () => {
+    if (!openBenches.delete(b)) openBenches.add(b);
+    sync();
+  });
+  sync();
+  return button;
+}
+
 // Every compiler with both presets, in cycles and in bytes, on the selected CPU.
 function renderBenchmarks() {
   const box = $("bench-cards");
@@ -1517,7 +1551,8 @@ function renderBenchmarks() {
           const bv = valueOf(resultFor(base, b, p), metric);
           rows.push({
             c,
-            name: el("span", {}, resultName(c), " ", el("span", { class: "preset" }, PRESET_NAME[p].toLowerCase())),
+            name: el("span", { class: "row-name" }, resultName(c), " ",
+              el("span", { class: "preset" }, PRESET_NAME[p].toLowerCase())),
             first: p === PRESETS[0] && c !== cs[0],
             value: v,
             text: v == null ? "" : BAR_TEXT[metric](v),
@@ -1533,13 +1568,16 @@ function renderBenchmarks() {
     }
     const histLink = el("button", { type: "button", class: "bench-hist" }, "History");
     histLink.addEventListener("click", () => showBenchHistory(b));
-    box.append(el("article", { class: "bench", id: `bench-${b}` },
+    const card = el("article", { class: "bench", id: `bench-${b}` });
+    card.append(
       el("header", { class: "bench-head" },
         el("h3", {}, el("a", { href: `#src/${b}` }, b)),
         about.url ? el("a", { class: "bench-origin", href: about.url }, about.origin) : null,
         histLink),
       el("p", { class: "bench-text" }, about.details || about.description),
-      charts));
+      foldButton(b, card),
+      charts);
+    box.append(card);
   }
 }
 
@@ -1766,6 +1804,10 @@ async function main() {
   renderView();
   renderCompilers();
   routeHash();
+  // A tap leaves its tooltip open, so a scroll or the next tap closes it.
+  if (matchMedia("(pointer: coarse)").matches) {
+    for (const type of ["scroll", "pointerdown"]) document.addEventListener(type, hideTip, { capture: true, passive: true });
+  }
   new ResizeObserver(placeGroups).observe($("matrix"));
   new ResizeObserver(fitCstdNames).observe($("cstd-table").parentElement);
   let width = window.innerWidth;
