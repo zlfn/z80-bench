@@ -15,6 +15,7 @@
   --good: #006300;
   --serious: #b9541c;
   --slow: #c98500;
+  --overfit: #8039b8;
   --bar: #96948b;
   --syn-comment: #706e68;
   --syn-keyword: #1f5fb4;
@@ -52,6 +53,7 @@
     --good: #0ca30c;
     --serious: #ec835a;
     --slow: #fab219;
+    --overfit: #c08cf0;
     --bar: #6d6c66;
     --syn-comment: #8f8d86;
     --syn-keyword: #6da7ec;
@@ -87,6 +89,7 @@
   --good: #0ca30c;
   --serious: #ec835a;
   --slow: #fab219;
+  --overfit: #c08cf0;
   --bar: #6d6c66;
   --syn-comment: #8f8d86;
   --syn-keyword: #6da7ec;
@@ -265,6 +268,7 @@ section { padding-top: 40px; }
 .cmark svg { width: 100%; height: 100%; }
 .cmark.stale { color: var(--muted); }
 .p-text p.p-since { margin-top: -4px; font-size: 13px; color: var(--muted); }
+.p-text p.p-why { margin: 10px 0 0; font-size: 13px; }
 .p-badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .p-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; color: var(--ink-2); }
 .p-badge img { height: 16px; width: auto; max-width: 30px; border-radius: 3px; }
@@ -293,6 +297,9 @@ section { padding-top: 40px; }
 .ov-toggle:hover .eye { color: var(--ink); }
 .fail-mark { color: var(--critical); font-weight: 700; }
 .cname.failing { color: var(--critical); }
+.overfit-mark { color: var(--overfit); font-weight: 700; }
+.overfit-name { color: var(--overfit); }
+.failing .overfit-name { color: inherit; }
 .ov-name.off, .ov-hidden, .ov-pass.off { color: var(--muted); }
 .ov-name.off .cname { text-decoration: line-through; }
 .ov-hidden { font-size: 13px; line-height: 22px; }
@@ -333,6 +340,10 @@ section { padding-top: 40px; }
 }
 .ov-pass { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .ov-bar.slow { background: var(--slow); }
+/* A best bar that may be overfitted is hatched. */
+.ov-bar.overfit {
+  background: repeating-linear-gradient(135deg, var(--overfit) 0 4px, color-mix(in srgb, var(--overfit) 25%, transparent) 4px 7px);
+}
 .ov-pass.short { color: var(--critical); font-weight: 600; }
 .ov-none { font-size: 13px; color: var(--muted); line-height: 22px; }
 
@@ -418,12 +429,15 @@ a.b-name:hover { text-decoration: underline; }
 .cell:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .v { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; font-size: 13.5px; white-space: nowrap; }
 .v .r { font-size: 12px; color: var(--muted); }
-.best .v .n { font-weight: 650; }
-.best .v .r { color: var(--ink-2); }
+.best .v .n, .overfit .v .n { font-weight: 650; }
+.best .v .r, .overfit .v .r { color: var(--ink-2); }
 .bar { display: block; height: 5px; margin-top: 5px; }
 .bar i { display: block; height: 100%; background: var(--bar); border-radius: 0 3px 3px 0; }
 .best .bar i { background: var(--accent); }
 .slow .bar i { background: var(--slow); }
+.overfit .bar i {
+  background: repeating-linear-gradient(135deg, var(--overfit) 0 2px, color-mix(in srgb, var(--overfit) 25%, transparent) 2px 4px);
+}
 /* A benchmark's two rows read as one: no line between them, and lit together. */
 .matrix th.ml { width: auto; padding-left: 0; padding-right: 4px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .matrix tr.b-top > td, .matrix tr.b-top > th.ml { padding-bottom: 4px; }

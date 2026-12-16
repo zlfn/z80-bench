@@ -170,19 +170,46 @@ function markTitle(c, kind) {
   return MARKS[kind].title;
 }
 
-// A compiler's name for the results, with `after` right against it. The cards
-// show its marks.
-function nameWithMarks(c, after = null) {
-  return el("span", { class: "cname" }, el("span", {}, label(c), after));
+const OVERFIT_TEXT = "May be overfitted to z80-bench";
+
+// Whether a compiler's version, the first of those it lists, is one that may
+// be overfitted.
+function overfitAt(c, version) {
+  const since = info[c]?.["overfit-since"];
+  return !!since && !!version && version.split(",")[0].localeCompare(since, "en", { numeric: true }) >= 0;
 }
 
-// What the "!" on the selected CPU means.
+function isOverfit(c) {
+  return overfitAt(c, run.compilers[c]?.version);
+}
+
+// The first run with a version of c that may be overfitted, or -1.
+function overfitRun(c) {
+  return index.runs.findIndex((r) => overfitAt(c, r.versions[c]));
+}
+
+// A compiler's name in the results, purple when it may be overfitted.
+function resultName(c, ...after) {
+  return el("span", isOverfit(c) ? { class: "overfit-name" } : {}, label(c), ...after);
+}
+
+// The name with `after` right against it, and a "?" when it may be overfitted.
+// The cards show its other marks.
+function nameWithMarks(c, after = null) {
+  return el("span", { class: "cname" }, resultName(c, after, isOverfit(c)
+    ? el("span", { class: "overfit-mark", title: OVERFIT_TEXT, "aria-label": OVERFIT_TEXT }, "?") : null));
+}
+
+// What the "!" and the "?" on the selected CPU mean.
 function renderMarksNote() {
   const box = $("marks-note");
   box.replaceChildren();
   const cs = available();
   if (cs.some((c) => failMark(c))) {
     box.append(el("span", {}, el("span", { class: "fail-mark" }, "!"), "Some benchmarks failed"));
+  }
+  if (cs.some(isOverfit)) {
+    box.append(el("span", {}, el("span", { class: "overfit-mark" }, "?"), OVERFIT_TEXT));
   }
   box.hidden = !box.childElementCount;
 }
@@ -212,6 +239,10 @@ function badges(name, c) {
   for (const k of markKinds(name)) {
     box.append(el("span", { class: "p-badge", title: markTitle(name, k) }, markIcon(k, markTitle(name, k)),
       MARKS[k].label));
+  }
+  if (isOverfit(name)) {
+    box.append(el("span", { class: "p-badge", title: OVERFIT_TEXT },
+      el("span", { class: "overfit-mark", "aria-hidden": "true" }, "?"), "May be overfitted"));
   }
   return box.childElementCount ? box : null;
 }
@@ -302,18 +333,31 @@ function renderMeta() {
 
 // Overall
 
+// The color of each bar among [compiler, value] pairs: the best is blue and the
+// worst yellow. When the best is from a compiler that may be overfitted, it is
+// hatched in purple and the best of the others is blue.
+function barTones(pairs) {
+  const vals = pairs.map(([, v]) => v);
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const trusted = Math.min(...pairs.filter(([c]) => !isOverfit(c)).map(([, v]) => v));
+  return (c, v) => {
+    if (isOverfit(c) && v === min) return " overfit";
+    if (!isOverfit(c) && v === trusted) return " best";
+    return v === max ? " slow" : "";
+  };
+}
+
 // Rows of a horizontal bar chart: name, bar with its value at the tip, a note
-// on the right. Rows with no value show `missing` in place of the bar. Like
-// the table, the best bar is blue and the worst yellow.
+// on the right. Rows with no value show `missing` in place of the bar.
 function barRows(box, rows) {
   box.replaceChildren();
-  const vals = rows.filter((r) => r.value != null && !r.hidden).map((r) => r.value);
-  const max = Math.max(...vals);
-  const min = Math.min(...vals);
+  const shown = rows.filter((r) => r.value != null && !r.hidden);
+  const max = Math.max(...shown.map((r) => r.value));
+  const tone = barTones(shown.map((r) => [r.c, r.value]));
   // The longest bar leaves room for its label.
   const at = (f) => `calc((100% - 72px) * ${f})`;
   for (const r of rows) {
-    const tone = r.value === min ? " best" : r.value === max ? " slow" : "";
     const off = r.hidden ? " off" : "";
     box.append(el("div", { class: "ov-name" + (r.first ? " first" : "") + off }, r.name));
     const track = el("div", { class: "ov-track" + (r.first ? " first" : "") + off });
@@ -321,7 +365,7 @@ function barRows(box, rows) {
       // A hidden compiler keeps its score but not its bar, which would not be to scale.
       track.append(el("span", { class: "ov-hidden" }, r.text));
     } else if (r.value != null) {
-      track.append(el("div", { class: "ov-bar" + tone, style: `width:${at(r.value / max)}` }),
+      track.append(el("div", { class: "ov-bar" + tone(r.c, r.value), style: `width:${at(r.value / max)}` }),
         el("span", { class: "ov-val", style: `left:${at(r.value / max)}` }, r.text));
     } else {
       track.append(r.missing);
@@ -360,11 +404,11 @@ function renderOverall() {
   }
   box.append(el("div"), head, el("div", { class: "ov-pass ov-blank" }));
 
-  // Each measure's bars to its own scale; like the table, the best is blue and the worst yellow.
+  // Each measure's bars to its own scale.
   const ext = {};
   for (const [m] of HISTORY_METRICS) {
-    const vals = cs.filter((c) => !hidden.has(c)).map((c) => sum[m][c]?.score).filter(Boolean);
-    ext[m] = { min: Math.min(...vals), max: Math.max(...vals) };
+    const pairs = cs.filter((c) => !hidden.has(c) && sum[m][c]?.score).map((c) => [c, sum[m][c].score]);
+    ext[m] = { max: Math.max(...pairs.map(([, v]) => v)), tone: barTones(pairs) };
   }
   for (const c of cs) {
     const off = hidden.has(c);
@@ -392,10 +436,9 @@ function renderOverall() {
         // A hidden compiler keeps its score but not its bar, which would not be to scale.
         track.append(el("span", { class: "ov-hidden" }, score ? ratio(score) : ""));
       } else if (score) {
-        const tone = score === ext[m].min ? " best" : score === ext[m].max ? " slow" : "";
         // The longest bar leaves room for its label.
         const at = `calc((100% - var(--ov-label)) * ${score / ext[m].max})`;
-        track.append(el("div", { class: "ov-bar" + tone, style: `width:${at}` }),
+        track.append(el("div", { class: "ov-bar" + ext[m].tone(c, score), style: `width:${at}` }),
           el("span", { class: "ov-val", style: `left:${at}` }, ratio(score)));
       } else {
         track.append(el("span", { class: "ov-none" }, "nothing passed"));
@@ -459,7 +502,7 @@ function renderMatrix() {
   table.replaceChildren();
   const cs = compilers();
   const head = el("tr", {}, el("th", { scope: "col", colspan: "2" }, "Benchmark"));
-  for (const c of cs) head.append(el("th", { scope: "col", class: "c" }, nameWithMarks(c)));
+  for (const c of cs) head.append(el("th", { scope: "col", class: "c" }, resultName(c)));
   table.append(el("thead", {}, head));
 
   const body = el("tbody");
@@ -479,6 +522,7 @@ function renderMatrix() {
       const vals = rs.map((r) => valueOf(r, m)).filter((v) => v != null);
       const best = Math.min(...vals);
       const top = Math.max(...vals);
+      const tone = barTones(cs.map((c, i) => [c, valueOf(rs[i], m)]).filter(([, v]) => v != null));
       const base = valueOf(result(baseline(), b), m);
       cs.forEach((c, i) => {
         const r = rs[i];
@@ -501,8 +545,7 @@ function renderMatrix() {
           return;
         }
         const isBest = v === best;
-        const isSlow = !isBest && v === top;
-        const td = el("td", { class: "cell" + (isBest ? " best" : isSlow ? " slow" : ""), tabindex: "0" },
+        const td = el("td", { class: "cell" + tone(c, v), tabindex: "0" },
           el("span", { class: "v" }, el("span", { class: "n" }, m === "cycles" ? compact(v) : v.toLocaleString("en-US")),
             el("span", { class: "r" }, base ? ratio(v / base) : "")),
           el("span", { class: "bar" }, el("i", { style: `width:${(v / top) * 100}%` })));
@@ -549,10 +592,13 @@ function placeGroups() {
 // History
 
 // The marks put on a run's point: a cross where the compiler newly failed a
-// benchmark, a check mark where it passed one that failed the run before.
+// benchmark, a check mark where it passed one that failed the run before, and
+// a question mark at the first version that may be overfitted.
 const FLAG = {
   bad: { path: "path://M0,0L7,7M7,0L0,7", size: 7, color: "critical" },
   good: { path: "path://M0,3.4L2.7,6.1L8,0.1", size: [8, 6], color: "good" },
+  overfit: { path: "path://M0,2.5C0,1,1.1,0,2.6,0C4.1,0,5.2,1,5.2,2.4C5.2,4.2,2.6,4.2,2.6,6.2M2.6,9L2.6,9.1",
+    size: [6.5, 11.4], color: "overfit" },
 };
 const HISTORY_METRICS = [["cycles", "Cycles"], ["size", "Bytes"]];
 // The plot's left and right margins: room for the axis labels and for the
@@ -573,7 +619,7 @@ function cssVar(name) {
 function palette() {
   const v = {};
   for (const n of ["surface", "ink", "ink-2", "muted", "grid", "axis", "wash", "accent", "bar", "slow",
-    "critical", "good", "mono", "sans"]) v[n] = cssVar(`--${n}`);
+    "critical", "good", "overfit", "mono", "sans"]) v[n] = cssVar(`--${n}`);
   return v;
 }
 
@@ -677,9 +723,12 @@ function bridged(vals, i) {
 // Where a compiler newly failed and where it passed after failing, on one measure
 // whose values are `at`. Over all benchmarks the summary says so at the run;
 // on one, a failure starts a gap, at the height of its dashed line, and a pass
-// ends one.
-function failMarks(s, at) {
+// ends one. Also the first run that may be overfitted.
+function runMarks(s, at) {
   const marks = [];
+  const from = overfitRun(s.c);
+  const fromY = from < 0 ? null : at[from] ?? bridged(at, from);
+  if (fromY != null) marks.push({ i: from, y: fromY, kind: "overfit" });
   s.notes.forEach((n, i) => {
     if (n?.cycles) {
       // A run where nothing passed has no value; its mark sits on the dashed line.
@@ -751,8 +800,12 @@ function historyTip(t, idx) {
   t.append(grid);
   for (const s of rows) {
     const n = s.notes[idx];
-    if (!n?.cycles) continue;
+    const overfit = overfitRun(s.c) === idx;
+    if (!n?.cycles && !overfit) continue;
     const box = el("div", { class: "t-change" }, el("div", { class: "t-name" }, label(s.c)));
+    t.append(box);
+    if (overfit) box.append(el("div", {}, el("span", { class: "overfit-mark" }, "?"), ` ${OVERFIT_TEXT} from here`));
+    if (!n?.cycles) continue;
     for (const [b, st] of Object.entries(n.cycles.new_failures || {})) {
       box.append(el("div", {}, el("span", { class: "bad" }, "✕"), ` ${b} ${STATUS_TEXT[st] || st}`));
     }
@@ -764,7 +817,6 @@ function historyTip(t, idx) {
           `${name} ${percent(s[m][idx] / prev)}, same benchmarks ${percent(n[m].step)}`));
       }
     }
-    t.append(box);
   }
 }
 
@@ -888,6 +940,19 @@ function endLabel(v, s) {
   return { show: true, formatter: () => label(s.c), distance: 8, fontFamily: v.mono, fontSize: 11.5, color: v["ink-2"] };
 }
 
+// The marks of one kind as series on axis pair g, over every line and on a
+// halo of the background.
+function flagSeries(v, kind, data, id, g = 0) {
+  const f = FLAG[kind];
+  return [true, false].map((halo) => ({
+    id: `flag:${id}:${kind}${halo ? ":halo" : ""}`, type: "scatter", xAxisIndex: g, yAxisIndex: g,
+    data, silent: true, symbol: f.path, symbolSize: f.size, z: halo ? 3 : 4,
+    itemStyle: { color: "transparent", borderColor: halo ? v.surface : v[f.color],
+      borderWidth: halo ? 5 : 2, borderCap: "round", borderJoin: "round" },
+    emphasis: { disabled: true },
+  }));
+}
+
 // Both measures over time, cycles above bytes, each as a ratio to the
 // baseline's, as in Overall.
 function timeOption(v) {
@@ -899,7 +964,7 @@ function timeOption(v) {
   const flags = [];
   hist.view.plotted = {};
   HISTORY_METRICS.forEach(([m], g) => {
-    const marks = { bad: [], good: [] };
+    const marks = Object.fromEntries(Object.keys(FLAG).map((k) => [k, []]));
     hist.view.plotted[m] = [];
     for (const s of series) {
       const at = s.ratio[m].map((x) => (x == null ? null : Math.round(x * 10000) / 10000));
@@ -925,24 +990,13 @@ function timeOption(v) {
       }));
       // Two marks on one run sit side by side.
       const byRun = {};
-      for (const p of failMarks(s, at)) (byRun[p.i] ||= []).push(p);
+      for (const p of runMarks(s, at)) (byRun[p.i] ||= []).push(p);
       for (const ps of Object.values(byRun)) {
         ps.forEach((p, k) => marks[p.kind].push({ value: [p.i, p.y],
           symbolOffset: [(k - (ps.length - 1) / 2) * 10, 0] }));
       }
     }
-    // Over every line, on a halo of the background.
-    for (const [kind, f] of Object.entries(FLAG)) {
-      for (const halo of [true, false]) {
-        flags.push({
-          id: `flag:${m}:${kind}${halo ? ":halo" : ""}`, type: "scatter", xAxisIndex: g, yAxisIndex: g,
-          data: marks[kind], silent: true, symbol: f.path, symbolSize: f.size, z: halo ? 3 : 4,
-          itemStyle: { color: "transparent", borderColor: halo ? v.surface : v[f.color],
-            borderWidth: halo ? 5 : 2, borderCap: "round", borderJoin: "round" },
-          emphasis: { disabled: true },
-        });
-      }
-    }
+    for (const kind of Object.keys(FLAG)) flags.push(...flagSeries(v, kind, marks[kind], m, g));
   });
   return {
     grid: grids,
@@ -983,6 +1037,7 @@ function mapOption(v) {
   const ids = index.runs.map((r) => r.id);
   const [i0, i1] = historyWindow();
   const out = [];
+  const overfit = [];
   for (const s of series) {
     const pts = [];
     for (let i = i0; i <= i1; i++) {
@@ -993,6 +1048,11 @@ function mapOption(v) {
       pts.push({ value: [x, y, i] });
     }
     if (!pts.length) continue;
+    // The "?" of the first run that may be overfitted, just above its point.
+    const from = overfitRun(s.c);
+    if (from >= i0 && from <= i1 && s.size[from] != null && s.cycles[from] != null) {
+      overfit.push({ value: [s.size[from], s.cycles[from]], symbolOffset: [0, -14] });
+    }
     const color = cssVar(colorVar(s.c));
     const fade = (k) => (pts.length > 1 ? 0.2 + (0.8 * k) / (pts.length - 1) : 1);
     pts.forEach((p, k) => Object.assign(p, { symbolSize: 5, itemStyle: { opacity: fade(k) } }));
@@ -1034,7 +1094,7 @@ function mapOption(v) {
       insideZoom({ id: "map-x", xAxisIndex: 0 }),
       insideZoom({ id: "map-y", yAxisIndex: 0 }),
     ],
-    series: out,
+    series: [...out, ...flagSeries(v, "overfit", overfit, "map")],
   };
 }
 
@@ -1364,7 +1424,8 @@ function renderCompilers() {
         about.homepage ? el("a", { class: "p-link", href: about.homepage }, host) : null),
       el("div", { class: "p-body" },
         el("div", { class: "p-text" }, el("p", {}, about.description || ""),
-          about.since ? el("p", { class: "p-since" }, `Since ${about.since}`) : null, badges(name, c)),
+          about.since ? el("p", { class: "p-since" }, `Since ${about.since}`) : null, badges(name, c),
+          isOverfit(name) && about["overfit-why"] ? el("p", { class: "p-why" }, about["overfit-why"]) : null),
         el("div", { class: "p-side" }, facts, options)))));
   }
 }
@@ -1409,7 +1470,8 @@ function meanCard(cs) {
         const m = means[`${c}:${p}`];
         const v = m[metric]?.value ?? null;
         rows.push({
-          name: el("span", {}, label(c), failMark(c, p, state.tier), " ",
+          c,
+          name: el("span", {}, resultName(c, failMark(c, p, state.tier)), " ",
             el("span", { class: "preset" }, PRESET_NAME[p].toLowerCase())),
           first: p === PRESETS[0] && c !== cs[0],
           value: v,
@@ -1454,7 +1516,8 @@ function renderBenchmarks() {
           const v = valueOf(r, metric);
           const bv = valueOf(resultFor(base, b, p), metric);
           rows.push({
-            name: el("span", {}, label(c), " ", el("span", { class: "preset" }, PRESET_NAME[p].toLowerCase())),
+            c,
+            name: el("span", {}, resultName(c), " ", el("span", { class: "preset" }, PRESET_NAME[p].toLowerCase())),
             first: p === PRESETS[0] && c !== cs[0],
             value: v,
             text: v == null ? "" : BAR_TEXT[metric](v),
