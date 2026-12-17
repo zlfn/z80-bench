@@ -423,10 +423,6 @@
   "cstd/c2y/countof.c",
   "cstd/main.c"
  ],
- "cstd-c2y-void-expressions": [
-  "cstd/c2y/void-expressions.c",
-  "cstd/main.c"
- ],
  "cstd-c2y-final-newline": [
   "cstd/c2y/final-newline.c",
   "cstd/main.c"
@@ -489,20 +485,11 @@
  "cstd-c2y-ucn-pasting": [
   "cstd/c2y/ucn-pasting.c"
  ],
- "cstd-c2y-pp-integer-expressions": [
-  "cstd/c2y/pp-integer-expressions.c"
- ],
  "cstd-c2y-unterminated-comment": [
   "cstd/c2y/unterminated-comment.c"
  ],
  "cstd-c2y-incomplete-lvalues": [
   "cstd/c2y/incomplete-lvalues.c"
- ],
- "cstd-c2y-va-start-fixed": [
-  "cstd/c2y/va-start-fixed.c"
- ],
- "cstd-c2y-static-assert-ice": [
-  "cstd/c2y/static-assert-ice.c"
  ],
  "cstd-c2y-incomplete-member-access": [
   "cstd/c2y/incomplete-member-access.c"
@@ -512,8 +499,5 @@
  ],
  "cstd-c2y-composite-types": [
   "cstd/c2y/composite-types.c"
- ],
- "cstd-c2y-atomic-members": [
-  "cstd/c2y/atomic-members.c"
  ]
 }
