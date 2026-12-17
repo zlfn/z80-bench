@@ -111,7 +111,7 @@ jobs:
           python3 -m venv ~/uc80
           ~/uc80/bin/pip install -q uc80 um80
 
-      # The compilers below are pinned and no longer change daily.
+      # gb-llvm is pinned to a release.
       - id: gb-llvm-cache
         uses: actions/cache/restore@v6
         with:
@@ -152,24 +152,27 @@ jobs:
           path: ~/gb-llvm
           key: gb-llvm-v0.1.0-libxml2-2.15.4-icu-78.3
 
-      # Both are pinned in their build scripts, so the scripts are the keys.
-      # Each long build is saved right away, so a later failure keeps it.
+      - id: fcc
+        name: Check the Fuzix compiler and Bintools revisions
+        run: tools/build-fcc.sh --revisions >> "$GITHUB_OUTPUT"
+
       - id: fcc-cache
         uses: actions/cache/restore@v6
         with:
           path: ~/fcc
-          key: fcc-${{ hashFiles('tools/build-fcc.sh') }}
+          key: fcc-${{ steps.fcc.outputs.compiler }}-${{ steps.fcc.outputs.bintools }}-${{ hashFiles('tools/build-fcc.sh') }}
 
       - name: Build the Fuzix Compiler Kit
         if: steps.fcc-cache.outputs.cache-hit != 'true'
-        run: tools/build-fcc.sh ~/fcc
+        run: tools/build-fcc.sh ~/fcc "${{ steps.fcc.outputs.compiler }}" "${{ steps.fcc.outputs.bintools }}"
 
       - if: steps.fcc-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/fcc
-          key: fcc-${{ hashFiles('tools/build-fcc.sh') }}
+          key: fcc-${{ steps.fcc.outputs.compiler }}-${{ steps.fcc.outputs.bintools }}-${{ hashFiles('tools/build-fcc.sh') }}
 
+      # HI-TECH C and zxcc are pinned in their build script.
       - id: hitech-cache
         uses: actions/cache/restore@v6
         with:
