@@ -116,6 +116,7 @@ z80.aggressive = ["-O3"]
 # The Fuzix Compiler Kit: -O0 to -O3 and -Os. -O3 adds code the other levels
 # leave out.
 [fcc]
+nightly = true
 toolchain = "fcc"
 z80.minsize = ["-Os"]
 z80.size = ["-Os"]
