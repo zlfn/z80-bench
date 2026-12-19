@@ -11,7 +11,7 @@
   "family": "SDCC",
   "repo": "llvm-z80/sdcc",
   "branch": "trunk",
-  "last_commit": "2026-12-17"
+  "last_commit": "2026-12-18"
  },
  "sdcc-4.6.0": {
   "name": "SDCC 4.6.0"
@@ -30,7 +30,7 @@
   "family": "LLVM",
   "repo": "llvm-z80/llvm-z80",
   "branch": "main",
-  "last_commit": "2026-12-17"
+  "last_commit": "2026-12-18"
  },
  "80cc": {
   "name": "80cc",
@@ -45,7 +45,7 @@
   "repo": "z88dk/z88dk",
   "branch": "master",
   "path": "src/80cc",
-  "last_commit": "2026-12-16"
+  "last_commit": "2026-12-18"
  },
  "zsdcc": {
   "name": "zsdcc",
@@ -73,7 +73,7 @@
   "repo": "z88dk/z88dk",
   "branch": "master",
   "path": "src/sccz80",
-  "last_commit": "2026-12-16"
+  "last_commit": "2026-12-18"
  },
  "ez80-clang": {
   "name": "ez80-clang",
@@ -127,7 +127,7 @@
   "branch": "main",
   "overfit-since": "0.9.0",
   "overfit-why": "Since 0.9.0 it seems to recognize the exact shape of some benchmark functions, such as the CRC loop, so its scores may not carry over to other code.",
-  "last_commit": "2026-12-17"
+  "last_commit": "2026-12-18"
  },
  "dcc": {
   "name": "dcc",
@@ -139,7 +139,7 @@
   "language": "C89, part of C99, part of C11",
   "repo": "davidly/dcc",
   "branch": "main",
-  "last_commit": "2026-12-17"
+  "last_commit": "2026-12-18"
  },
  "gb-llvm": {
   "name": "gb-llvm",

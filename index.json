@@ -50193,7 +50193,943 @@
      }
     }
    }
+  },
+  {
+   "id": "2026-12-19",
+   "commit": "3307ac3f684cab16cdff97120696186a9b5926d9",
+   "versions": {
+    "sdcc": "4.6.7 #17579",
+    "sdcc-4.6.0": "4.6.0 #16608",
+    "llvm-z80": "24.0.0git 959cca56d82f",
+    "80cc": "v27871-0d2fc6b766-20261218",
+    "zsdcc": "v27871-0d2fc6b766-20261218",
+    "sccz80": "v27871-0d2fc6b766-20261218",
+    "ez80-clang": "22.1.8 ea221f883da3, z88dk v27871-0d2fc6b766-20261218",
+    "fcc": "7b2a72e",
+    "hitech": "3.09-21",
+    "uc80": "0.11.0, uc_core 0.5.0, upeepz80 0.2.8",
+    "dcc": "4.0.0",
+    "gb-llvm": "21.0.0git 5bc8de9127f7"
+   },
+   "summary": {
+    "sm83": {
+     "aggressive": {
+      "cycles": {
+       "sdcc": {
+        "score": 0.9993,
+        "value": 15774166,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 15785813,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.6234,
+        "value": 9841140,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.6695,
+        "value": 10567949,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 1.0884,
+        "value": 17180544,
+        "passed": 8,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.5292,
+        "value": 24139000,
+        "passed": 13,
+        "total": 13
+       },
+       "gb-llvm": {
+        "score": 1.0092,
+        "value": 15930465,
+        "passed": 6,
+        "total": 13
+       }
+      },
+      "size": {
+       "sdcc": {
+        "score": 0.998,
+        "value": 762,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 764,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 1.59,
+        "value": 1214,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.9389,
+        "value": 717,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 1.0867,
+        "value": 830,
+        "passed": 8,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.3622,
+        "value": 1040,
+        "passed": 13,
+        "total": 13
+       },
+       "gb-llvm": {
+        "score": 2.4664,
+        "value": 1883,
+        "passed": 6,
+        "total": 13
+       }
+      }
+     },
+     "minsize": {
+      "cycles": {
+       "sdcc": {
+        "score": 0.999,
+        "value": 16018043,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 16033512,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.8082,
+        "value": 12957529,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.678,
+        "value": 10870134,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 1.0288,
+        "value": 16495149,
+        "passed": 7,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.515,
+        "value": 24290347,
+        "passed": 13,
+        "total": 13
+       },
+       "gb-llvm": {
+        "score": 1.6153,
+        "value": 25898268,
+        "passed": 6,
+        "total": 13
+       }
+      },
+      "size": {
+       "sdcc": {
+        "score": 0.9974,
+        "value": 750,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 752,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.9467,
+        "value": 711,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.9477,
+        "value": 712,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 1.033,
+        "value": 776,
+        "passed": 7,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.3019,
+        "value": 978,
+        "passed": 13,
+        "total": 13
+       },
+       "gb-llvm": {
+        "score": 1.4168,
+        "value": 1065,
+        "passed": 6,
+        "total": 13
+       }
+      }
+     },
+     "size": {
+      "cycles": {
+       "sdcc": {
+        "score": 0.999,
+        "value": 16018043,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 16033512,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.7626,
+        "value": 12227489,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.6591,
+        "value": 10567949,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 1.0288,
+        "value": 16495149,
+        "passed": 7,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.3925,
+        "value": 22326037,
+        "passed": 13,
+        "total": 13
+       },
+       "gb-llvm": {
+        "score": 1.2281,
+        "value": 19690691,
+        "passed": 6,
+        "total": 13
+       }
+      },
+      "size": {
+       "sdcc": {
+        "score": 0.9974,
+        "value": 750,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 752,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 1.0048,
+        "value": 755,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.954,
+        "value": 717,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 1.033,
+        "value": 776,
+        "passed": 7,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.2617,
+        "value": 948,
+        "passed": 13,
+        "total": 13
+       },
+       "gb-llvm": {
+        "score": 1.4094,
+        "value": 1059,
+        "passed": 6,
+        "total": 13
+       }
+      }
+     },
+     "speed": {
+      "cycles": {
+       "sdcc": {
+        "score": 0.9993,
+        "value": 15774166,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 15785813,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.6756,
+        "value": 10664520,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.6695,
+        "value": 10567949,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 1.0884,
+        "value": 17180544,
+        "passed": 8,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.482,
+        "value": 23394887,
+        "passed": 13,
+        "total": 13
+       },
+       "gb-llvm": {
+        "score": 1.0092,
+        "value": 15930465,
+        "passed": 6,
+        "total": 13
+       }
+      },
+      "size": {
+       "sdcc": {
+        "score": 0.998,
+        "value": 762,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 764,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 1.3643,
+        "value": 1042,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.9389,
+        "value": 717,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 1.0867,
+        "value": 830,
+        "passed": 8,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.3061,
+        "value": 997,
+        "passed": 13,
+        "total": 13
+       },
+       "gb-llvm": {
+        "score": 2.4678,
+        "value": 1884,
+        "passed": 6,
+        "total": 13
+       }
+      }
+     }
+    },
+    "z80": {
+     "aggressive": {
+      "cycles": {
+       "sdcc": {
+        "score": 0.9655,
+        "value": 13462490,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 13943649,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.5771,
+        "value": 8046794,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.6405,
+        "value": 8930214,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 0.8132,
+        "value": 11339190,
+        "passed": 13,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.3795,
+        "value": 19235603,
+        "passed": 13,
+        "total": 13
+       },
+       "ez80-clang": {
+        "score": 0.6801,
+        "value": 9483755,
+        "passed": 7,
+        "total": 13
+       },
+       "fcc": {
+        "score": 3.1562,
+        "value": 44008833,
+        "passed": 6,
+        "total": 13
+       },
+       "hitech": {
+        "score": 1.6101,
+        "value": 22450325,
+        "passed": 8,
+        "total": 13
+       },
+       "uc80": {
+        "score": 0.4821,
+        "value": 6722005,
+        "passed": 13,
+        "total": 13
+       },
+       "dcc": {
+        "score": 1.8135,
+        "value": 25286569,
+        "passed": 9,
+        "total": 13
+       }
+      },
+      "size": {
+       "sdcc": {
+        "score": 0.9772,
+        "value": 713,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 730,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 1.6228,
+        "value": 1184,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 1.0049,
+        "value": 733,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 0.9949,
+        "value": 726,
+        "passed": 13,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.4081,
+        "value": 1027,
+        "passed": 13,
+        "total": 13
+       },
+       "ez80-clang": {
+        "score": 3.2104,
+        "value": 2342,
+        "passed": 7,
+        "total": 13
+       },
+       "fcc": {
+        "score": 2.4444,
+        "value": 1783,
+        "passed": 6,
+        "total": 13
+       },
+       "hitech": {
+        "score": 1.1735,
+        "value": 856,
+        "passed": 8,
+        "total": 13
+       },
+       "uc80": {
+        "score": 1.534,
+        "value": 1119,
+        "passed": 13,
+        "total": 13
+       },
+       "dcc": {
+        "score": 2.1974,
+        "value": 1603,
+        "passed": 9,
+        "total": 13
+       }
+      }
+     },
+     "minsize": {
+      "cycles": {
+       "sdcc": {
+        "score": 0.9662,
+        "value": 13544365,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 14018873,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.7353,
+        "value": 10308210,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.6822,
+        "value": 9563317,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 0.8216,
+        "value": 11517216,
+        "passed": 13,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.526,
+        "value": 21392839,
+        "passed": 13,
+        "total": 13
+       },
+       "ez80-clang": {
+        "score": null,
+        "value": null,
+        "passed": 0,
+        "total": 13
+       },
+       "fcc": {
+        "score": 3.0839,
+        "value": 43232986,
+        "passed": 8,
+        "total": 13
+       },
+       "hitech": {
+        "score": 1.587,
+        "value": 22247802,
+        "passed": 8,
+        "total": 13
+       },
+       "uc80": {
+        "score": 0.663,
+        "value": 9294033,
+        "passed": 13,
+        "total": 13
+       },
+       "dcc": {
+        "score": 2.089,
+        "value": 29285579,
+        "passed": 9,
+        "total": 13
+       }
+      },
+      "size": {
+       "sdcc": {
+        "score": 0.976,
+        "value": 692,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 709,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.9148,
+        "value": 649,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.9869,
+        "value": 700,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 0.9623,
+        "value": 682,
+        "passed": 13,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.3565,
+        "value": 962,
+        "passed": 13,
+        "total": 13
+       },
+       "ez80-clang": {
+        "score": null,
+        "value": null,
+        "passed": 0,
+        "total": 13
+       },
+       "fcc": {
+        "score": 2.1515,
+        "value": 1526,
+        "passed": 8,
+        "total": 13
+       },
+       "hitech": {
+        "score": 1.2207,
+        "value": 866,
+        "passed": 8,
+        "total": 13
+       },
+       "uc80": {
+        "score": 0.9182,
+        "value": 651,
+        "passed": 13,
+        "total": 13
+       },
+       "dcc": {
+        "score": 2.1888,
+        "value": 1552,
+        "passed": 9,
+        "total": 13
+       }
+      }
+     },
+     "size": {
+      "cycles": {
+       "sdcc": {
+        "score": 0.9662,
+        "value": 13544365,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 14018873,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.6714,
+        "value": 9412750,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.637,
+        "value": 8930214,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 0.8313,
+        "value": 11653247,
+        "passed": 13,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.4287,
+        "value": 20029400,
+        "passed": 13,
+        "total": 13
+       },
+       "ez80-clang": {
+        "score": null,
+        "value": null,
+        "passed": 0,
+        "total": 13
+       },
+       "fcc": {
+        "score": 3.0839,
+        "value": 43232986,
+        "passed": 8,
+        "total": 13
+       },
+       "hitech": {
+        "score": 1.587,
+        "value": 22247802,
+        "passed": 8,
+        "total": 13
+       },
+       "uc80": {
+        "score": 0.663,
+        "value": 9294033,
+        "passed": 13,
+        "total": 13
+       },
+       "dcc": {
+        "score": 2.089,
+        "value": 29285579,
+        "passed": 9,
+        "total": 13
+       }
+      },
+      "size": {
+       "sdcc": {
+        "score": 0.976,
+        "value": 692,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 709,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.9714,
+        "value": 689,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 1.0337,
+        "value": 733,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 0.9741,
+        "value": 691,
+        "passed": 13,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.3457,
+        "value": 954,
+        "passed": 13,
+        "total": 13
+       },
+       "ez80-clang": {
+        "score": null,
+        "value": null,
+        "passed": 0,
+        "total": 13
+       },
+       "fcc": {
+        "score": 2.1515,
+        "value": 1526,
+        "passed": 8,
+        "total": 13
+       },
+       "hitech": {
+        "score": 1.2207,
+        "value": 866,
+        "passed": 8,
+        "total": 13
+       },
+       "uc80": {
+        "score": 0.9182,
+        "value": 651,
+        "passed": 13,
+        "total": 13
+       },
+       "dcc": {
+        "score": 2.1888,
+        "value": 1552,
+        "passed": 9,
+        "total": 13
+       }
+      }
+     },
+     "speed": {
+      "cycles": {
+       "sdcc": {
+        "score": 0.9655,
+        "value": 13462490,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 13943649,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 0.5962,
+        "value": 8313128,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 0.6405,
+        "value": 8930214,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 0.8221,
+        "value": 11463225,
+        "passed": 13,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.307,
+        "value": 18224788,
+        "passed": 13,
+        "total": 13
+       },
+       "ez80-clang": {
+        "score": 0.6808,
+        "value": 9492752,
+        "passed": 7,
+        "total": 13
+       },
+       "fcc": {
+        "score": 2.7436,
+        "value": 38255668,
+        "passed": 8,
+        "total": 13
+       },
+       "hitech": {
+        "score": 1.6101,
+        "value": 22450325,
+        "passed": 8,
+        "total": 13
+       },
+       "uc80": {
+        "score": 0.4821,
+        "value": 6722005,
+        "passed": 13,
+        "total": 13
+       },
+       "dcc": {
+        "score": 1.8135,
+        "value": 25286569,
+        "passed": 9,
+        "total": 13
+       }
+      },
+      "size": {
+       "sdcc": {
+        "score": 0.9772,
+        "value": 713,
+        "passed": 13,
+        "total": 13
+       },
+       "sdcc-4.6.0": {
+        "score": 1.0,
+        "value": 730,
+        "passed": 13,
+        "total": 13
+       },
+       "llvm-z80": {
+        "score": 1.3247,
+        "value": 966,
+        "passed": 13,
+        "total": 13
+       },
+       "80cc": {
+        "score": 1.0049,
+        "value": 733,
+        "passed": 13,
+        "total": 13
+       },
+       "zsdcc": {
+        "score": 1.0087,
+        "value": 736,
+        "passed": 13,
+        "total": 13
+       },
+       "sccz80": {
+        "score": 1.3921,
+        "value": 1016,
+        "passed": 13,
+        "total": 13
+       },
+       "ez80-clang": {
+        "score": 3.198,
+        "value": 2333,
+        "passed": 7,
+        "total": 13
+       },
+       "fcc": {
+        "score": 2.0199,
+        "value": 1474,
+        "passed": 8,
+        "total": 13
+       },
+       "hitech": {
+        "score": 1.1735,
+        "value": 856,
+        "passed": 8,
+        "total": 13
+       },
+       "uc80": {
+        "score": 1.534,
+        "value": 1119,
+        "passed": 13,
+        "total": 13
+       },
+       "dcc": {
+        "score": 2.1974,
+        "value": 1603,
+        "passed": 9,
+        "total": 13
+       }
+      }
+     }
+    }
+   }
   }
  ],
- "latest": "2026-12-18"
+ "latest": "2026-12-19"
 }
