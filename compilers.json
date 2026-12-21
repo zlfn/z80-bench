@@ -11,7 +11,7 @@
   "family": "SDCC",
   "repo": "llvm-z80/sdcc",
   "branch": "trunk",
-  "last_commit": "2026-12-19"
+  "last_commit": "2026-12-20"
  },
  "sdcc-4.6.0": {
   "name": "SDCC 4.6.0"
@@ -30,7 +30,7 @@
   "family": "LLVM",
   "repo": "llvm-z80/llvm-z80",
   "branch": "main",
-  "last_commit": "2026-12-18"
+  "last_commit": "2026-12-20"
  },
  "80cc": {
   "name": "80cc",
@@ -127,7 +127,7 @@
   "branch": "main",
   "overfit-since": "0.9.0",
   "overfit-why": "Since 0.9.0 it seems to recognize the exact shape of some benchmark functions, such as the CRC loop, so its scores may not carry over to other code.",
-  "last_commit": "2026-12-19"
+  "last_commit": "2026-12-20"
  },
  "dcc": {
   "name": "dcc",
