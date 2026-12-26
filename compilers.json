@@ -11,7 +11,7 @@
   "family": "SDCC",
   "repo": "llvm-z80/sdcc",
   "branch": "trunk",
-  "last_commit": "2026-12-24"
+  "last_commit": "2026-12-25"
  },
  "sdcc-4.6.0": {
   "name": "SDCC 4.6.0"
@@ -30,7 +30,7 @@
   "family": "LLVM",
   "repo": "llvm-z80/llvm-z80",
   "branch": "main",
-  "last_commit": "2026-12-23"
+  "last_commit": "2026-12-25"
  },
  "80cc": {
   "name": "80cc",
@@ -73,7 +73,7 @@
   "repo": "z88dk/z88dk",
   "branch": "master",
   "path": "src/sccz80",
-  "last_commit": "2026-12-24"
+  "last_commit": "2026-12-26"
  },
  "ez80-clang": {
   "name": "ez80-clang",
