@@ -45,7 +45,7 @@
   "repo": "z88dk/z88dk",
   "branch": "master",
   "path": "src/80cc",
-  "last_commit": "2026-12-29"
+  "last_commit": "2026-12-31"
  },
  "zsdcc": {
   "name": "zsdcc",
@@ -73,7 +73,7 @@
   "repo": "z88dk/z88dk",
   "branch": "master",
   "path": "src/sccz80",
-  "last_commit": "2026-12-29"
+  "last_commit": "2026-12-31"
  },
  "ez80-clang": {
   "name": "ez80-clang",
