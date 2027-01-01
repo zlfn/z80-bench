@@ -6,8 +6,9 @@
 # "runs-on" is the operating system a compiler can itself run on a Z80 under.
 # "family" is the compiler it derives from. "repo", "branch" and "path" are
 # where publish.py looks up the last commit, to mark a compiler unmaintained.
-# "overfit-since" is the first version that may be overfitted to z80-bench and
-# "overfit-why" the reason, which marks the compiler with a "?".
+# "overfit-since" is the first version that may be overfitted to z80-bench,
+# "overfit-until" the first after it that no longer is, if any, and
+# "overfit-why" the reason. The versions between are marked with a "?".
 
 [sdcc]
 name = "SDCC"
@@ -130,7 +131,8 @@ language = "C89, C99, C11, C17, C23"
 repo = "avwohl/uc80"
 branch = "main"
 overfit-since = "0.9.0"
-overfit-why = "Since 0.9.0 it seems to recognize the exact shape of some benchmark functions, such as the CRC loop, so its scores may not carry over to other code."
+overfit-until = "0.16.0"
+overfit-why = "From 0.9.0 to 0.15.0 it seems to recognize the exact shape of some benchmark functions, such as the CRC loop, so its scores may not carry over to other code."
 
 [dcc]
 name = "dcc"

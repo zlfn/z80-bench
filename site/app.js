@@ -176,7 +176,10 @@ const OVERFIT_TEXT = "May be overfitted to z80-bench";
 // be overfitted.
 function overfitAt(c, version) {
   const since = info[c]?.["overfit-since"];
-  return !!since && !!version && version.split(",")[0].localeCompare(since, "en", { numeric: true }) >= 0;
+  const until = info[c]?.["overfit-until"];
+  if (!since || !version) return false;
+  const order = (v) => version.split(",")[0].localeCompare(v, "en", { numeric: true });
+  return order(since) >= 0 && (!until || order(until) < 0);
 }
 
 function isOverfit(c) {
@@ -804,7 +807,11 @@ function historyTip(t, idx) {
     if (!n?.cycles && !overfit) continue;
     const box = el("div", { class: "t-change" }, el("div", { class: "t-name" }, label(s.c)));
     t.append(box);
-    if (overfit) box.append(el("div", {}, el("span", { class: "overfit-mark" }, "?"), ` ${OVERFIT_TEXT} from here`));
+    if (overfit) {
+      const until = info[s.c]["overfit-until"];
+      box.append(el("div", {}, el("span", { class: "overfit-mark" }, "?"),
+        ` ${OVERFIT_TEXT} from here${until ? ` until ${until}` : ""}`));
+    }
     if (!n?.cycles) continue;
     for (const [b, st] of Object.entries(n.cycles.new_failures || {})) {
       box.append(el("div", {}, el("span", { class: "bad" }, "✕"), ` ${b} ${STATUS_TEXT[st] || st}`));
