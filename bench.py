@@ -129,6 +129,13 @@ class Benchmark:
     def cflags(self) -> list[str]:
         return [f"-I{i}" for i in self.include] + [f"-D{d}" for d in self.defines]
 
+    def split(self) -> tuple[list[Path], list[Path]]:
+        """Its own sources and the harness's. LTO takes only the first: the
+        markers have to stay functions, and the empty program would not take
+        fill and hash out of a size they were inlined into."""
+        return ([s for s in self.sources if s.parent != HARNESS],
+                [s for s in self.sources if s.parent == HARNESS])
+
     def harness(self) -> tuple[str, ...]:
         """The harness files it links besides the markers, such as fill."""
         return tuple(sorted(s.stem for s in self.sources if s.parent == HARNESS and s.stem != "marker"))
@@ -179,11 +186,20 @@ class Llvm:
     def version(self) -> str:
         return clang_version(self.bindir / "clang")
 
-    def build(self, bench: Benchmark, target: str, flags: list[str], out: Path) -> Program:
+    def build(self, bench: Benchmark, target: str, flags: list[str], out: Path,
+              lto: bool = False) -> Program:
         elf = out / "prog.elf"
         image = out / "prog.bin"
-        run([self.bindir / "clang", f"--target={target}", *flags, "-ffreestanding",
-             *bench.cflags(), "-isystem", LIBC_INCLUDE, *bench.sources, "-o", elf])
+        clang = [self.bindir / "clang", f"--target={target}", *flags, "-ffreestanding",
+                 *bench.cflags(), "-isystem", LIBC_INCLUDE]
+        sources = bench.sources
+        if lto:
+            program, harness = bench.split()
+            objects = [out / f"{s.stem}.o" for s in harness]
+            for src, obj in zip(harness, objects):
+                run([*clang, "-c", src, "-o", obj])
+            sources = ["-flto", *program, *objects]
+        run([*clang, *sources, "-o", elf])
         run([self.bindir / "llvm-objcopy", "-O", "binary", elf, image])
         return Program(image, elf_symbols(self.bindir / "llvm-nm", elf), image.stat().st_size)
 
@@ -394,9 +410,9 @@ class Hitech:
 
 
 class Uc80:
-    """uc80 compiles every C file of a program in one go. The harness stays in
-    translation units of its own, as it does for the other compilers, and a
-    startup for bare memory replaces its CP/M one."""
+    """uc80 compiles every C file of a program in one go, which counts as its
+    LTO. Without it, each file is a translation unit of its own, as the harness
+    always is. A startup for bare memory replaces its CP/M one."""
 
     def __init__(self, bindir: Path):
         self.bindir = bindir
@@ -408,15 +424,20 @@ class Uc80:
                     "import importlib.metadata as m; print(m.version('uc80'), end='');"
                     "[print(f', {p} {m.version(p)}', end='') for p in ('uc_core', 'upeepz80')]"]).strip()
 
-    def build(self, bench: Benchmark, target: str, flags: list[str], out: Path) -> Program:
+    def build(self, bench: Benchmark, target: str, flags: list[str], out: Path,
+              lto: bool = False) -> Program:
         uc80 = self.bindir / "uc80"
         lib = Path(run([uc80, "--print-lib-dir"]).strip())
-        harness = [s for s in bench.sources if s.parent == HARNESS]
-        program = [s for s in bench.sources if s not in harness]
-        run([uc80, *flags, *bench.cflags(), "--startup-lib", ROOT / "toolchains" / "uc80" / "crt0.mac",
-             *program, "-o", out / "prog.mac"])
-        names = ["prog"]
-        for src in harness:
+        crt0 = ROOT / "toolchains" / "uc80" / "crt0.mac"
+        program, units = bench.split()
+        if lto:
+            run([uc80, *flags, *bench.cflags(), "--startup-lib", crt0, *program, "-o", out / "prog.mac"])
+            names = ["prog"]
+        else:
+            shutil.copyfile(crt0, out / "crt0.mac")
+            names = ["crt0"]
+            units = program + units
+        for src in units:
             run([uc80, *flags, *bench.cflags(), "--no-whole-program", "--no-embed-startup",
                  "--no-embed-runtime", src, "-o", out / f"{src.stem}.mac"])
             names.append(src.stem)
@@ -626,15 +647,17 @@ def expected_result(bench: Benchmark) -> int:
 
 
 def job(compiler: str, toolchain, flags: list[str], bench: Benchmark,
-        target: str, preset: str, expect: int) -> dict:
-    out = BUILD / compiler / target / preset / bench.name
+        target: str, preset: str, lto: bool, expect: int) -> dict:
+    out = BUILD / compiler / target / (f"{preset}-lto" if lto else preset) / bench.name
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     rec = {"bench": bench.name, "compiler": compiler, "target": target, "preset": preset}
+    if lto:
+        rec["lto"] = True
     if flags is None:
         return rec | {"status": "unsupported"}
     try:
-        prog = toolchain.build(bench, target, flags, out)
+        prog = toolchain.build(bench, target, flags, out, **({"lto": True} if lto else {}))
     except Failure as e:
         return rec | {"status": "build-failed", "error": str(e)}
     rec["size_total"] = prog.size
@@ -683,6 +706,8 @@ def make_toolchain(name: str, conf: dict, args):
 
 
 def print_table(results: list[dict], compilers: list[str]):
+    builds = [(c, lto) for c in compilers for lto in (False, True)
+              if not lto or any(r["compiler"] == c and r.get("lto") for r in results)]
     for target in TARGETS:
         for preset in PRESETS:
             rows = [r for r in results if r["target"] == target and r["preset"] == preset]
@@ -690,11 +715,12 @@ def print_table(results: list[dict], compilers: list[str]):
                 continue
             print(f"\n{target} / {preset}   (cycles, bytes over the empty program)")
             benches = sorted({r["bench"] for r in rows})
-            print(f"{'':12}" + "".join(f"{c:>24}" for c in compilers))
+            print(f"{'':12}" + "".join(f"{c + ' LTO' * lto:>24}" for c, lto in builds))
             for b in benches:
                 cells = []
-                for c in compilers:
-                    r = next((r for r in rows if r["bench"] == b and r["compiler"] == c), None)
+                for c, lto in builds:
+                    r = next((r for r in rows if r["bench"] == b and r["compiler"] == c
+                              and r.get("lto", False) == lto), None)
                     if r is None:
                         cells.append("")
                     elif r["status"] == "ok":
@@ -767,7 +793,7 @@ def main():
 
     # A compiler with no flags for a target does not support it. Presets with
     # the same flags are built and run once, and the results copied to the
-    # others below.
+    # others below. A compiler with "lto" is measured a second time with it.
     jobs = []
     copies = {}
     for n in names:
@@ -780,17 +806,18 @@ def main():
                     copies.setdefault((n, t, runs[key]), []).append(p)
                 else:
                     runs[key] = p
-                    jobs += [(n, flags, b, t, p) for b in benches]
+                    builds = (False, True) if flags is not None and all_compilers[n].get("lto") else (False,)
+                    jobs += [(n, flags, b, t, p, lto) for lto in builds for b in benches]
     # A probe is built once per compiler, for its first CPU and for speed,
     # with the option for the newest standard it has.
     for n in names:
         conf = all_compilers[n]
         t = next((t for t in targets if conf.get(t, {}).get("speed") is not None), None)
         if t and "speed" in presets and not conf.get("baseline"):
-            jobs += [(n, [*conf[t]["speed"], *conf.get("std", [])], b, t, "speed") for b in probes]
+            jobs += [(n, [*conf[t]["speed"], *conf.get("std", [])], b, t, "speed", False) for b in probes]
     with cf.ThreadPoolExecutor(args.jobs) as pool:
-        futures = [pool.submit(job, n, toolchains[n], flags, b, t, p, expect[b.name])
-                   for n, flags, b, t, p in jobs]
+        futures = [pool.submit(job, n, toolchains[n], flags, b, t, p, lto, expect[b.name])
+                   for n, flags, b, t, p, lto in jobs]
         results = [f.result() for f in futures]
     # The C feature probes are only ever built for speed, and are not copied.
     probe_names = {b.name for b in probes}
@@ -799,11 +826,12 @@ def main():
 
     by_name = {b.name: b for b in benches + probes}
     names_of_empties = {e.name for e in empties.values()}
-    base_size = {(r["compiler"], r["target"], r["preset"], by_name[r["bench"]].harness()): r.get("size_total")
+    base_size = {(r["compiler"], r["target"], r["preset"], r.get("lto"),
+                  by_name[r["bench"]].harness()): r.get("size_total")
                  for r in results if r["bench"] in names_of_empties}
     for r in results:
         b = by_name[r["bench"]]
-        base = base_size.get((r["compiler"], r["target"], r["preset"], b.harness()))
+        base = base_size.get((r["compiler"], r["target"], r["preset"], r.get("lto"), b.harness()))
         if "size_total" in r and base is not None:
             r["size"] = r["size_total"] - base - b.input_size
     results = [r for r in results if r["bench"] not in names_of_empties]
@@ -811,7 +839,7 @@ def main():
     measured = [r for r in results if by_name[r["bench"]].tier != "cstd"]
     for r in measured:
         if r["status"] != "ok":
-            print(f"{r['compiler']} {r['target']} {r['preset']} {r['bench']}: {r['status']}"
+            print(f"{r['compiler']} {r['target']} {r['preset']}{' LTO' if r.get('lto') else ''} {r['bench']}: {r['status']}"
                   + (f"\n  {r['error'][:500]}" if "error" in r else ""), file=sys.stderr)
     print_table(measured, names)
     if probes:
@@ -835,6 +863,7 @@ def main():
                 "baseline": all_compilers[n].get("baseline", False),
                 "nightly": all_compilers[n].get("nightly", False),
                 "latest": all_compilers[n].get("latest", False),
+                "lto": all_compilers[n].get("lto", False),
                 "flags": {t: all_compilers[n][t] for t in TARGETS if t in all_compilers[n]},
             } for n in names},
             "benchmarks": {b.name: {

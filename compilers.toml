@@ -5,6 +5,9 @@
 # "nightly" marks a compiler the daily workflow builds from its development
 # branch, so its numbers can change from one day to the next. "latest" marks
 # one it fetches the newest release of every day.
+# "lto" has bench.py measure a compiler again with link-time optimization, or
+# with the whole program compiled at once. Its LTO results are kept apart from
+# the others, and the site shows one or the other.
 # "std" selects the newest C standard a compiler has, for the C feature
 # probes only.
 
@@ -42,6 +45,7 @@ sm83.aggressive = ["--opt-code-speed", "--max-allocs-per-node", "200000"]
 
 [llvm-z80]
 nightly = true
+lto = true
 toolchain = "llvm"
 std = ["-std=c2y"]
 z80.minsize = ["-Oz"]
@@ -133,6 +137,7 @@ z80.aggressive = ["-O"]
 # uc80 0.9.0 and later has separate presets for size and speed.
 [uc80]
 latest = true
+lto = true
 toolchain = "uc80"
 z80.minsize = ["--opt-code-size"]
 z80.size = ["--opt-code-size"]

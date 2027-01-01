@@ -20,6 +20,10 @@ mean when it passed everything, and counts a missing benchmark as being as
 fast as the others. So where a compiler newly failed or passed a benchmark,
 its summary names them and gives its change over the benchmarks it passed in
 both runs.
+
+LTO results never mix with the others. A run's "lto" summary, and the "lto"
+part of a benchmark's history, hold them for the compilers built both ways, and
+a run is only ever compared with the same kind of results from the one before.
 """
 
 import argparse
@@ -42,6 +46,15 @@ SRC = ROOT / "site" / "src"
 sys.path.insert(0, str(ROOT))
 from bench import BENCHMARKS, CSTD, Benchmark  # noqa: E402
 METRICS = {"cycles": "cycles", "size": "size"}
+
+
+def part(run: dict, lto: bool) -> dict:
+    """The run with only its LTO results, next to the baseline's, or with all
+    but those."""
+    compilers = {c: v for c, v in run["compilers"].items() if not lto or v.get("lto") or v.get("baseline")}
+    return run | {"compilers": compilers,
+                  "results": [r for r in run["results"] if r["compiler"] in compilers
+                              and (r.get("lto", False) == lto or compilers[r["compiler"]].get("baseline"))]}
 
 
 def summarize(run: dict) -> dict:
@@ -115,15 +128,18 @@ def write_index():
         return
     entries = []
     for i, run in enumerate(runs):
-        summary = summarize(run)
-        if i:
-            compare(runs[i - 1], run, summary)
-        entries.append({
+        entry = {
             "id": run["id"],
             "commit": run.get("commit", ""),
             "versions": {c: v["version"] for c, v in run["compilers"].items()},
-            "summary": summary,
-        })
+        }
+        for key, lto in (("summary", False), ("lto", True)):
+            if lto and not any(r.get("lto") for r in run["results"]):
+                continue
+            entry[key] = summarize(part(run, lto))
+            if i:
+                compare(part(runs[i - 1], lto), part(run, lto), entry[key])
+        entries.append(entry)
     index = {"runs": entries, "latest": entries[-1]["id"]}
     (DATA / "index.json").write_text(json.dumps(index, indent=1) + "\n")
     write_history(runs)
@@ -133,6 +149,7 @@ def write_history(runs: list[dict]) -> None:
     """Write history/<bench>.json for each benchmark: every compiler's cycles
     and bytes on each CPU and preset, one entry per run listed in its "runs",
     null where it did not pass. A failed run's status is kept by its position.
+    LTO results go the same way under "lto".
     The site fetches one only when it is asked for."""
     hist = {}
     ids = [run["id"] for run in runs]
@@ -143,7 +160,8 @@ def write_history(runs: list[dict]) -> None:
         for r in run["results"]:
             if r["bench"] not in hist or r["status"] == "unsupported":
                 continue
-            s = (hist[r["bench"]].setdefault(r["target"], {}).setdefault(r["preset"], {})
+            h = hist[r["bench"]].setdefault("lto", {}) if r.get("lto") else hist[r["bench"]]
+            s = (h.setdefault(r["target"], {}).setdefault(r["preset"], {})
                  .setdefault(r["compiler"], {"cycles": [None] * len(runs), "size": [None] * len(runs)}))
             if r["status"] == "ok":
                 s["cycles"][i] = r["cycles"]

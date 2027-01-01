@@ -24,7 +24,7 @@ const SERIES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6", "--s7", "--s8"];
 // others take the colors left, in display order.
 const SERIES_FIXED = { "llvm-z80": "--s1", sdcc: "--s2", "80cc": "--s3" };
 
-const state = { target: "z80", preset: "size", rank: "cycles", tier: "core", hview: "time", hbench: "" };
+const state = { target: "z80", preset: "size", lto: true, rank: "cycles", tier: "core", hview: "time", hbench: "" };
 let index = null;
 let run = null;
 let sources = {};
@@ -93,11 +93,28 @@ function runCompilers() {
   return Object.keys(run.compilers).sort((a, b) => rank(a) - rank(b));
 }
 
+// Whether to show c's LTO results. A compiler without LTO has one set of
+// results, shown either way.
+function withLto(c) {
+  return state.lto && Boolean(run.compilers[c]?.lto);
+}
+
+// Whether a result is of the kind the LTO switch asks for.
+function selected(r) {
+  return Boolean(r.lto) === withLto(r.compiler);
+}
+
+// A compiler's summary of one measure in a run, on the selected CPU and preset.
+function summaryOf(r, metric, c) {
+  return (withLto(c) ? r.lto : r.summary)?.[state.target]?.[state.preset]?.[metric]?.[c];
+}
+
 // The compilers that build for the selected CPU, in that order. The baseline
 // is only the yardstick for ratios and is not shown itself.
 function available() {
   return runCompilers().filter((c) => !run.compilers[c].baseline
-    && run.results.some((r) => r.compiler === c && r.target === state.target && r.status !== "unsupported"));
+    && run.results.some((r) => r.compiler === c && r.target === state.target && selected(r)
+      && r.status !== "unsupported"));
 }
 
 // The ones the viewer has not hidden in Overall.
@@ -186,9 +203,9 @@ function isOverfit(c) {
   return overfitAt(c, run.compilers[c]?.version);
 }
 
-// The first run with a version of c that may be overfitted, or -1.
-function overfitRun(c) {
-  return index.runs.findIndex((r) => overfitAt(c, r.versions[c]));
+// The first run in a History series with a version that may be overfitted, or -1.
+function overfitRun(s) {
+  return index.runs.findIndex((r, i) => overfitAt(s.c, r.versions[s.c]) && (s.cycles[i] != null || s.notes[i]));
 }
 
 // A compiler's name in the results, purple when it may be overfitted.
@@ -271,7 +288,7 @@ function benches() {
 
 function result(compiler, bench) {
   return run.results.find((r) => r.compiler === compiler && r.bench === bench
-    && r.target === state.target && r.preset === state.preset);
+    && r.target === state.target && r.preset === state.preset && selected(r));
 }
 
 function valueOf(r, metric) {
@@ -280,7 +297,7 @@ function valueOf(r, metric) {
 
 function resultFor(compiler, bench, preset) {
   return run.results.find((r) => r.compiler === compiler && r.bench === bench
-    && r.target === state.target && r.preset === preset);
+    && r.target === state.target && r.preset === preset && selected(r));
 }
 
 // Tooltip
@@ -389,11 +406,11 @@ function renderOverall() {
   $("base-note").textContent = `${label(baseline())} is 1.00×`;
   renderMarksNote();
   const latest = index.runs.find((r) => r.id === index.latest);
-  const sum = latest.summary[state.target][state.preset];
+  const sum = (m, c) => summaryOf(latest, m, c);
   const key = state.rank === "size" ? "size" : "cycles";
   const hidden = hiddenSet();
   // Hidden compilers go last, so the ranking above them stays unbroken.
-  const rank = (c) => (hidden.has(c) ? 1e9 : 0) + (sum[key][c]?.score ?? 1e6);
+  const rank = (c) => (hidden.has(c) ? 1e9 : 0) + (sum(key, c)?.score ?? 1e6);
   const cs = available().sort((a, b) => rank(a) - rank(b));
   const box = $("overall");
   box.replaceChildren();
@@ -414,7 +431,7 @@ function renderOverall() {
   // Each measure's bars to its own scale.
   const ext = {};
   for (const [m] of HISTORY_METRICS) {
-    const pairs = cs.filter((c) => !hidden.has(c) && sum[m][c]?.score).map((c) => [c, sum[m][c].score]);
+    const pairs = cs.filter((c) => !hidden.has(c) && sum(m, c)?.score).map((c) => [c, sum(m, c).score]);
     ext[m] = { max: Math.max(...pairs.map(([, v]) => v)), tone: barTones(pairs) };
   }
   for (const c of cs) {
@@ -434,9 +451,9 @@ function renderOverall() {
     });
     const tracks = el("div", { class: "ov-tracks" });
     for (const [m] of HISTORY_METRICS) {
-      const score = sum[m][c]?.score;
+      const score = sum(m, c)?.score;
       const track = el("div", { class: "ov-track" });
-      if (!sum[m][c]) {
+      if (!sum(m, c)) {
         // Not run at this level yet.
         track.append(el("span", { class: "ov-none" }, "not run"));
       } else if (off) {
@@ -452,10 +469,10 @@ function renderOverall() {
       }
       tracks.append(track);
     }
-    const { passed, total } = sum.cycles[c] || {};
+    const { passed, total } = sum("cycles", c) || {};
     box.append(el("div", { class: "ov-name" + (off ? " off" : "") }, toggle), tracks,
       el("div", { class: "ov-pass" + (passed < total ? " short" : "") + (off ? " off" : "") },
-        sum.cycles[c] ? `${passed}/${total}` : ""));
+        sum("cycles", c) ? `${passed}/${total}` : ""));
   }
   $("show-all").hidden = !cs.some((c) => hidden.has(c));
 }
@@ -465,7 +482,7 @@ function renderOverall() {
 function failMark(c, preset = state.preset, tier = "core") {
   const counts = {};
   for (const r of run.results) {
-    if (r.compiler === c && r.target === state.target && r.preset === preset
+    if (r.compiler === c && r.target === state.target && r.preset === preset && selected(r)
         && tierOf(r.bench) === tier && r.status !== "ok" && r.status !== "unsupported") {
       counts[r.status] = (counts[r.status] || 0) + 1;
     }
@@ -670,7 +687,7 @@ function historySeries(cs) {
     const s = { c, cycles: [], size: [], notes: [], ratio: { cycles: [], size: [] } };
     runs.forEach((r) => {
       if (state.hbench) {
-        const h = file?.[state.target]?.[state.preset]?.[c];
+        const h = (withLto(c) ? file?.lto : file)?.[state.target]?.[state.preset]?.[c];
         const base = file?.[state.target]?.[state.preset]?.[baseline()];
         const k = at.get(r.id);
         for (const [m] of HISTORY_METRICS) {
@@ -680,9 +697,8 @@ function historySeries(cs) {
         }
         s.notes.push(h?.status?.[k] ? { status: h.status[k] } : null);
       } else {
-        const m = r.summary?.[state.target]?.[state.preset];
-        const cy = m?.cycles?.[c];
-        const sz = m?.size?.[c];
+        const cy = summaryOf(r, "cycles", c);
+        const sz = summaryOf(r, "size", c);
         s.cycles.push(cy?.value || null);
         s.size.push(sz?.value || null);
         s.ratio.cycles.push(cy?.score || null);
@@ -729,7 +745,7 @@ function bridged(vals, i) {
 // ends one. Also the first run that may be overfitted.
 function runMarks(s, at) {
   const marks = [];
-  const from = overfitRun(s.c);
+  const from = overfitRun(s);
   const fromY = from < 0 ? null : at[from] ?? bridged(at, from);
   if (fromY != null) marks.push({ i: from, y: fromY, kind: "overfit" });
   s.notes.forEach((n, i) => {
@@ -803,7 +819,7 @@ function historyTip(t, idx) {
   t.append(grid);
   for (const s of rows) {
     const n = s.notes[idx];
-    const overfit = overfitRun(s.c) === idx;
+    const overfit = overfitRun(s) === idx;
     if (!n?.cycles && !overfit) continue;
     const box = el("div", { class: "t-change" }, el("div", { class: "t-name" }, label(s.c)));
     t.append(box);
@@ -1066,7 +1082,7 @@ function mapOption(v) {
     }
     if (!pts.length) continue;
     // The "?" of the first run that may be overfitted, just above its point.
-    const from = overfitRun(s.c);
+    const from = overfitRun(s);
     if (from >= i0 && from <= i1 && s.size[from] != null && s.cycles[from] != null) {
       overfit.push({ value: [s.size[from], s.cycles[from]], symbolOffset: [0, -14] });
     }
@@ -1710,10 +1726,11 @@ function setupViewer() {
 
 // Controls
 
-// The pressed button of each switch, with the dark pill behind it sliding
-// over to it.
+// The LTO switch, and the pressed button of each of the others, with the dark
+// pill behind it sliding over to it.
 function syncControls() {
-  for (const seg of document.querySelectorAll(".seg")) {
+  $("lto").setAttribute("aria-checked", String(state.lto));
+  for (const seg of document.querySelectorAll(".seg[data-key]")) {
     let on = null;
     for (const b of seg.querySelectorAll("button")) {
       const pressed = state[seg.dataset.key] === b.dataset.value;
@@ -1750,7 +1767,13 @@ function setupControls() {
     setHidden(new Set());
     renderView();
   });
-  for (const seg of document.querySelectorAll(".seg")) {
+  $("lto").addEventListener("click", () => {
+    state.lto = !state.lto;
+    store("view", JSON.stringify(state));
+    hideTip();
+    renderView({ animate: true });
+  });
+  for (const seg of document.querySelectorAll(".seg[data-key]")) {
     seg.addEventListener("click", (ev) => {
       const b = ev.target.closest("button");
       if (!b) return;
@@ -1777,6 +1800,11 @@ function setupControls() {
   hint.addEventListener("focus", showHint);
   hint.addEventListener("pointerleave", hideTip);
   hint.addEventListener("blur", hideTip);
+  hoverTip($("lto-hint"), (t) => {
+    t.append(el("div", { class: "t-head" }, "Link-time optimization"),
+      el("div", {}, "Lets the compiler look at several files at the same time as it optimizes. "
+        + "The compilers that can do this are currently LLVM-Z80 (LTO) and uc80."));
+  });
   $("history-bench").addEventListener("change", (ev) => {
     state.hbench = ev.target.value;
     store("view", JSON.stringify(state));
