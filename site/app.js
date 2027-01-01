@@ -1803,7 +1803,7 @@ function setupControls() {
   hoverTip($("lto-hint"), (t) => {
     t.append(el("div", { class: "t-head" }, "Link-time optimization"),
       el("div", {}, "Lets the compiler look at several files at the same time as it optimizes. "
-        + "The compilers that can do this are currently LLVM-Z80 (LTO) and uc80."));
+        + "The compilers that can do this are currently LLVM-Z80 (LLD) and uc80."));
   });
   $("history-bench").addEventListener("change", (ev) => {
     state.hbench = ev.target.value;
