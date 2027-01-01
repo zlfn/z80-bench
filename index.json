@@ -62368,7 +62368,7 @@
    "versions": {
     "sdcc": "4.6.8 #17720",
     "sdcc-4.6.0": "4.6.0 #16608",
-    "llvm-z80": "24.0.0git 5811eefd6608",
+    "llvm-z80": "24.0.0git a3cb1df2a6d1",
     "80cc": "v28306-3a13acdff6-20261229",
     "zsdcc": "v28306-3a13acdff6-20261229",
     "sccz80": "v28306-3a13acdff6-20261229",
@@ -62396,8 +62396,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.5482,
-        "value": 8653808,
+        "score": 0.4924,
+        "value": 7772337,
         "passed": 13,
         "total": 13
        },
@@ -62440,8 +62440,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 1.5899,
-        "value": 1214,
+        "score": 1.5886,
+        "value": 1213,
         "passed": 13,
         "total": 13
        },
@@ -62486,8 +62486,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.7143,
-        "value": 11451958,
+        "score": 0.6423,
+        "value": 10298091,
         "passed": 13,
         "total": 13
        },
@@ -62530,8 +62530,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.9562,
-        "value": 719,
+        "score": 0.9447,
+        "value": 710,
         "passed": 13,
         "total": 13
        },
@@ -62576,8 +62576,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.6712,
-        "value": 10761596,
+        "score": 0.6027,
+        "value": 9662716,
         "passed": 13,
         "total": 13
        },
@@ -62620,8 +62620,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 1.0178,
-        "value": 765,
+        "score": 1.0061,
+        "value": 756,
         "passed": 13,
         "total": 13
        },
@@ -62666,8 +62666,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.5967,
-        "value": 9419619,
+        "score": 0.5359,
+        "value": 8459250,
         "passed": 13,
         "total": 13
        },
@@ -62710,8 +62710,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 1.3718,
-        "value": 1048,
+        "score": 1.366,
+        "value": 1043,
         "passed": 13,
         "total": 13
        },
@@ -62758,8 +62758,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.5376,
-        "value": 7495813,
+        "score": 0.5129,
+        "value": 7151010,
         "passed": 13,
         "total": 13
        },
@@ -62826,8 +62826,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 1.6495,
-        "value": 1203,
+        "score": 1.6293,
+        "value": 1189,
         "passed": 13,
         "total": 13
        },
@@ -62896,8 +62896,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.6862,
-        "value": 9619659,
+        "score": 0.6525,
+        "value": 9147111,
         "passed": 13,
         "total": 13
        },
@@ -62964,8 +62964,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.9564,
-        "value": 678,
+        "score": 0.9328,
+        "value": 662,
         "passed": 13,
         "total": 13
        },
@@ -63034,8 +63034,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.626,
-        "value": 8775567,
+        "score": 0.5952,
+        "value": 8344125,
         "passed": 13,
         "total": 13
        },
@@ -63102,8 +63102,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 1.0095,
-        "value": 716,
+        "score": 0.9857,
+        "value": 699,
         "passed": 13,
         "total": 13
        },
@@ -63172,8 +63172,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 0.5541,
-        "value": 7726010,
+        "score": 0.5268,
+        "value": 7345639,
         "passed": 13,
         "total": 13
        },
@@ -63240,8 +63240,8 @@
         "total": 13
        },
        "llvm-z80": {
-        "score": 1.3638,
-        "value": 995,
+        "score": 1.3422,
+        "value": 979,
         "passed": 13,
         "total": 13
        },
